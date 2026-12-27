@@ -45,7 +45,7 @@ def read_with(harness: str, path: Path) -> list[Path]:
     """The files besides the log that its report reads: a session's subagent logs (Claude Code, Codex), and what
     the Pi extension recorded of the session's prompts."""
     if harness == "claude-code":
-        return sorted((path.parent / path.stem / "subagents").glob("agent-*"))
+        return sorted((path.parent / path.stem / "subagents").rglob("agent-*"))
     if harness == "codex":
         return codex.subagent_logs(path)
     if harness == "pi":

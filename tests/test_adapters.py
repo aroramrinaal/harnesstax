@@ -53,6 +53,26 @@ def test_claude_code_chain_compaction_and_subagent(tmp_path):
     assert report["subagents"]["by_type"]["Explore"]["calls"] == 1
 
 
+def test_claude_code_reads_subagents_nested_under_workflows(tmp_path):
+    """Workflow fan-outs write subagents under subagents/workflows/<run>/agent-*.jsonl."""
+    from harnesstax import logs
+    path = write(tmp_path / "s1.jsonl", [
+        cc_user("u-01", None, "run workflow"),
+        cc_assistant("a-02", "u-01", "r1", {"type": "text", "text": "started"}, cc_usage(fresh=500)),
+    ])
+    nested = write(tmp_path / "s1" / "subagents" / "workflows" / "run-1" / "agent-wf1.jsonl", [
+        cc_user("v-01", None, "worker task"),
+        cc_assistant("y-02", "v-01", "q1", {"type": "text", "text": "done"}, cc_usage(fresh=300)),
+    ])
+    meta = nested.with_name("agent-wf1.meta.json")
+    meta.write_text(json.dumps({"agentType": "worker", "description": "workflow fan-out"}))
+
+    s = claude_code.load(path)
+    assert [c.agent for c in s.calls] == ["main", "wf1"]
+    assert s.agents["wf1"].type == "worker" and s.agents["wf1"].description == "workflow fan-out"
+    assert logs.read_with("claude-code", path) == sorted([nested, meta])
+
+
 def test_codex_calls_compaction_and_tool_definitions(tmp_path):
     u1 = {"input_tokens": 1000, "cached_input_tokens": 0, "output_tokens": 50, "reasoning_output_tokens": 20}
     u2 = {"input_tokens": 1300, "cached_input_tokens": 1000, "output_tokens": 400, "reasoning_output_tokens": 0}
