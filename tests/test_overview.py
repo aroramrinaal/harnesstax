@@ -16,7 +16,7 @@ from test_pi import EXTENSION, node  # noqa: F401  (node: the fixture that runs 
 
 from harnesstax import cli, logs, overview, prices, serve
 from harnesstax.dashboard import page
-from harnesstax.formatting import BOLD, END, PALETTES, dollars, foreground, split_bar
+from harnesstax.formatting import BOLD, END, PALETTES, dollars, foreground, plural, split_bar
 from harnesstax.session import group
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -378,6 +378,62 @@ def test_each_part_wears_its_color_on_its_bars_only(monkeypatch, theme):
     assert f"    {muted}Compaction requests" in colored and f"{muted}A note.{END}" in colored
     assert f"{BOLD}Where the cost goes{END}{muted}" in colored and f"{BOLD}$100.00 at API prices" in colored
     assert f"{BOLD}Subagents:{END}" in colored and f"{BOLD}Dashboard{END}" in colored
+
+
+def with_subagents(*squads, unpriced=0):
+    """The summary with a session for each of `squads`, each {type: how many}; every subagent cost a cent."""
+    by_type = {}
+    for squad in squads:
+        for kind, n in squad.items():
+            row = by_type.setdefault(kind, {"started": 0, "calls": 0, "unpriced": 0, "cost": 0.0})
+            row["started"], row["calls"], row["cost"] = row["started"] + n, row["calls"] + n, row["cost"] + n / 100
+    sizes = [sum(squad.values()) for squad in squads]
+    sub = {"started": sum(sizes) + unpriced, "unpriced": unpriced, "unpriced_models": ["my-model"] if unpriced else [],
+           "cost": sum(sizes) / 100, "sessions": len(sizes), "by_type": by_type,
+           "squads": [{"started": n, "cost": n / 100} for n in sizes]}
+    return {**SUMMARY, "all": {**SUMMARY["all"], "subagents": sub}}
+
+
+def drawn(s):
+    """The subagents' section as a terminal shows it, without its colors."""
+    text = re.sub(r"\x1b\[[0-9;]*m", "", overview.render(s, [], theme="dark", squads=True))
+    return text.split("\n\n")[3].splitlines()
+
+
+def test_a_terminal_draws_an_invader_for_each_subagent_in_a_row_per_session():
+    assert drawn(with_subagents({"Explore": 1}, {"Explore": 2, "Plan": 1}, unpriced=2)) == [
+        "4 subagents in 2 of 3 sessions                     $0.04     <1%",
+        "   3  ▟█▙ ▟█▙ ▟█▙                                  $0.03     <1%",
+        "      ▘ ▝ ▘ ▝ ▘ ▝",
+        "   1  ▟█▙                                          $0.01     <1%",
+        "      ▘ ▝",
+        "  1 row = 1 session · 1 ▟█▙ = 1 subagent",
+        "  Types: 3 Explore and 1 Plan",
+        "  2 more (my-model): no price"]
+
+
+@pytest.mark.parametrize("sizes, each, rows", [
+    ([9], 1, 1), ([10, 1], 2, 2), ([138, 4], 20, 2), ([1] * 5, 1, 5), ([1] * 6, 1, 4), ([25] * 400, 5, 4),
+    ([99_999] * 20, 20_000, 4)])
+def test_the_squads_keep_their_size_and_add_up_however_many_there_are(sizes, each, rows):
+    """Past nine in a row an invader stands for more; past five sessions the others share a row. The counts of the
+    rows are exact and add up to the title's."""
+    lines = drawn(with_subagents(*({"general-purpose-and-more": n} for n in sizes)))
+    assert all(len(line) <= 64 for line in lines) and len(lines) <= 13
+    count = [int(line.split()[0].replace(",", "")) for line in lines if "$" in line]
+    assert count[0] == sum(sizes) == sum(count[1:])
+    drew = [line.count("▟█▙") for line in lines if "▟█▙" in line and "$" in line]
+    assert drew == [-(-n // each) for n in sizes[:rows]] and max(drew) <= 9
+    assert f"  1 row = 1 session · 1 ▟█▙ = {plural(each, 'subagent')}" in lines
+    assert (f"in {len(sizes) - 4} more sessions" in "".join(lines)) == (len(sizes) > 5)
+
+
+def test_the_squads_are_drawn_in_color_only_and_when_a_subagent_has_a_price():
+    line, s = "Subagents: 3 in 1 of 3 sessions, $0.03 (<1%)", with_subagents({"Explore": 3})
+    assert line in overview.render(s, [], squads=True)  # a pipe, NO_COLOR
+    assert "▟█▙" not in overview.render(s, [], theme="dark")  # Pi's panel, a hook's message
+    assert drawn(SUMMARY)[0].startswith("Subagents: 3 in 2")  # the squads are not known
+    assert "ubagents" not in overview.render(summary({"output": 1.0}), [], theme="dark", squads=True)
 
 
 def test_the_link_stands_out_and_what_only_explains_is_gray(monkeypatch):

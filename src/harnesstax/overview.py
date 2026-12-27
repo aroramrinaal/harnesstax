@@ -20,8 +20,8 @@ from pathlib import Path
 
 from . import __version__, logs, prices
 from .adapters import can_read_zst
-from .formatting import (PALETTES, dollars, listing, paint, paint_spans, parts_table, percent, plural, printable,
-                         share_out, terminal_styles, wrap)
+from .formatting import (COST, END, PALETTES, SHARE, SQUADS, dollars, foreground, listing, paint, paint_spans,
+                         parts_table, percent, plural, printable, share_out, shorten, terminal_styles, wrap)
 from .report import calls
 from .session import GROUP_LABELS, LABELS, PARTS, group
 
@@ -34,6 +34,10 @@ TABLE_NAME = 13  # "  Claude Code"
 TABLE = (("sessions", 9), ("cost", 11), ("prefix", 8), ("context", 9), ("output", 8), ("rest", 6))  # 64 columns, as
 # the table of parts: two spaces at least between the heads, so that they read as columns and not as a phrase
 SHARES = ("prefix", "context", "output")  # the groups with a column of their own
+# The squads of subagents, on a terminal: a row per session, with an invader for each subagent it started.
+INVADER = ("▟█▙", "▘ ▝")  # its body, its feet
+SQUAD = 9  # at most this many invaders in a row: for a larger squad, each stands for 2, 5, 10, 20... subagents
+SQUAD_ROWS = 5  # at most this many rows, the last one for the sessions left when there are more
 PARTS_SHOWN = PARTS + ("output",)  # the parts "Where the cost goes" shows (formatting.parts_table), in its order
 
 
@@ -216,7 +220,9 @@ def _sum_subagents(subs: list[dict]) -> dict:
             "started": sum(sub["started"] for sub in subs), "cost": sum(sub["cost"] for sub in subs),
             "unpriced": sum(sub["unpriced"] for sub in subs),
             "unpriced_models": sorted({m for sub in subs for m in sub["unpriced_models"]}),
-            "by_type": _merge([sub["by_type"] for sub in subs])}
+            "by_type": _merge([sub["by_type"] for sub in subs]),
+            "squads": [{"started": sub["started"] - sub["unpriced"], "cost": sub["cost"]} for sub in subs
+                       if sub["started"] > sub["unpriced"]]}
 
 
 def _tools(rs: list[dict]) -> list[dict]:
@@ -301,6 +307,49 @@ def _subagents(s: dict) -> list[list[tuple[str, str]]]:
     return [[], [("Subagents:", "title"), (" " + " · ".join(items), "text")]] if items else []
 
 
+def _squads(s: dict, width: int) -> list[list[tuple[str, str]]]:
+    """The subagents drawn for a terminal, in a table `width` columns wide: how many there are and what they cost,
+    then a row for each session that started some, the largest squad first: how many, an invader for each, their cost.
+    A squad of more than SQUAD makes every invader stand for more subagents, as the last line then says; the sessions
+    past SQUAD_ROWS share a row. With no subagent whose cost is known, the line of `_subagents` says it."""
+    sub = s["subagents"]
+    if not (sub.get("squads") and sub["cost"] and s["total"]):
+        return _subagents(s)
+    kinds = [(kind, row) for kind, row in sub["by_type"].items() if not row["calls"] or row["unpriced"] < row["calls"]]
+    started = sub["started"] - sub["unpriced"]
+    room = width - COST - SHARE
+
+    def numbers(cost: float) -> tuple[str, str]:
+        return f"{dollars(cost):>{COST}}{percent(cost / s['total']):>{SHARE}}", "text"
+
+    title = f"{plural(started, 'subagent')}"
+    where = f" in {sub['sessions']:,} of {plural(s['sessions'], 'session')}"
+    rows = [[], [(title, "title"), (f"{where:<{room - len(title)}}", "text"), numbers(sub["cost"])]]
+    squads = sorted(sub["squads"], key=lambda squad: (-squad["started"], -squad["cost"]))
+    shown = squads if len(squads) <= SQUAD_ROWS else squads[:SQUAD_ROWS - 1]
+    each = next(n * 10 ** k for k in range(20) for n in (1, 2, 5) if n * 10 ** k * SQUAD >= shown[0]["started"])
+    counts = max(len(f"{started:,}"), 2)  # the width of the column of counts
+    for k, squad in enumerate(shown):
+        invaders = -(-squad["started"] // each)
+        body, feet = (" ".join([piece] * invaders) for piece in INVADER)
+        rows.append([("  ", ""), (f"{squad['started']:>{counts},}", "headline"), ("  ", ""), (body, f"squad{k}"),
+                     (" " * (room - counts - 4 - len(body)), ""), numbers(squad["cost"])])
+        rows.append([(" " * (counts + 4), ""), (feet, f"squad{k}")])
+    if len(shown) < len(squads):
+        rest = squads[len(shown):]
+        rows.append([("  ", ""), (f"{sum(squad['started'] for squad in rest):>{counts},}", "headline"),
+                     (f"{f'  in {len(rest):,} more sessions':<{room - counts - 2}}", "text"),
+                     numbers(sum(squad["cost"] for squad in rest))])
+    legend = "  1 row = 1 session · 1 " + INVADER[0] + " = " + plural(each, "subagent")
+    rows.append([(legend, "muted")])
+    types = [f"{row['started']:,.0f} {shorten(kind, 20)}" for kind, row in kinds]
+    rows.append([("  Types: " + listing(types, 4), "muted")])
+    if sub["unpriced"]:
+        models = f" ({listing(sub['unpriced_models'], 4)})" if sub["unpriced_models"] else ""
+        rows.append([(f"  {sub['unpriced']:,} more{models}: no price", "muted")])
+    return rows
+
+
 def notes(summary: dict, failed: list[Path]) -> list[str]:
     """What the sums leave out, in as few lines as possible: one line for the models with no price (the sessions left
     out, and those whose calls to them count as $0), one for logs that could not be read. The README says how to add
@@ -332,12 +381,13 @@ MORE = "More detail: every session, cost by week, tools, subagents."
 
 
 def render(summary: dict, notes: list[str], dashboard: list[str] | None = None, theme: str | None = None,
-           body: bool = False) -> str:
+           body: bool = False, squads: bool = False) -> str:
     """The overview as text: the total, each harness's sessions and cost, where the cost goes (the session report's
     table, with a bar for each group of parts), what subagents spent and what the sums leave out; then the lines that
     say where to open the `dashboard` (serve.describe). In a theme's colors, as the session report (report.render);
     with no theme, plain text whose bars are the same characters. A line of the dashboard's is never wrapped: a link
-    or a path cut in two could not be clicked or copied."""
+    or a path cut in two could not be clicked or copied. With `squads`, for a terminal in color, the subagents are
+    drawn (`_squads`) rather than said in a line."""
     a = summary["all"]
     notes = [printable(note) for note in notes]  # they name models from the logs
     if not a["sessions"]:
@@ -349,7 +399,9 @@ def render(summary: dict, notes: list[str], dashboard: list[str] | None = None, 
             [(f"{dollars(a['total'])} at API prices · {plural(a['calls'], 'model call')}", "headline")], []]
     rows += _harness_table(summary["harnesses"])
     # Where the cost goes, with a bar for each group; in color, the bar of the whole cost above it
-    rows += [[]] + (parts_table(parts(a), a["total"], split=bool(theme)) if a["total"] else []) + _subagents(a)
+    table = parts_table(parts(a), a["total"], split=bool(theme)) if a["total"] else []
+    drawn = squads and theme and table
+    rows += [[]] + table + (_squads(a, sum(len(text) for text, _ in table[-1])) if drawn else _subagents(a))
     if notes:
         rows += [[]] + [[(note, "muted")] for note in notes]
     rows = [[(printable(text), role) for text, role in row] for row in rows]  # models' names from the logs too
@@ -358,6 +410,8 @@ def render(summary: dict, notes: list[str], dashboard: list[str] | None = None, 
     if dashboard:
         rows += [[], [("Dashboard", "title")], [("  ", ""), (MORE, "text")]] + _where(dashboard)
     styles = terminal_styles(PALETTES[theme], body) if theme else None
+    if theme:
+        styles.update({f"squad{k}": (foreground(color), END) for k, color in enumerate(SQUADS[theme])})
     return "\n".join(_line(row, i < first_unwrapped, styles) for i, row in enumerate(rows))
 
 

@@ -26,6 +26,10 @@ PALETTES = {
     "unknown": {"text": None, "waste": "#d33f5f", "muted": "#7f849c",
                 "prefix": "#2a70dd", "user": "#5a92e4", "context": "#c48100", "output": "#049383", "other": "#8d8a82"},
 }
+# The squads of subagents, a color for each row and nothing more to it: none is the color of a part of the cost.
+SQUADS = {"dark": ("#cba6f7", "#a6e3a1", "#f5c2e7", "#89dceb", "#fab387"),  # mauve, green, pink, sky, peach
+          "light": ("#8839ef", "#40a02b", "#ea76cb", "#04a5e5", "#fe640b"),
+          "unknown": ("#8839ef", "#40a02b", "#ea76cb", "#04a5e5", "#fe640b")}
 BOLD, END = "\x1b[1m", "\x1b[0m"
 EIGHTHS = " ▏▎▍▌▋▊▉"  # a cell filled from the left by 0 to 7 eighths
 FULL, HATCH = "█", "▒"

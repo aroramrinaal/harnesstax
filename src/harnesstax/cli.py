@@ -29,7 +29,7 @@ from typing import Callable, Iterator
 
 from . import dashboard, overview, prices, serve
 from .adapters import claude_code, codex
-from .formatting import PALETTES, plural, terminal_styles
+from .formatting import PALETTES, WIDTH, plural, terminal_styles
 from .logs import HARNESSES, TITLES, detect, everywhere, find_id, latest, report, written_by
 from .report import NO_CALLS, calls, render, summary
 
@@ -334,7 +334,9 @@ def _all(argv: list[str]) -> int:
     lines = serve.describe(path, url, link and link.was, again, remote, foreground=foreground)
     if url and sys.stdout.isatty() and _hyperlinks():
         lines = [line.replace(url, _hyperlink(url)) if line.startswith("Link: ") else line for line in lines]
-    print(overview.render(sums, notes, lines, theme=_printed_theme()), flush=True)
+    # Squads are for a terminal wide enough: Pi's panel, which reads a pipe, wraps rows when it is narrow.
+    squads = sys.stdout.isatty() and shutil.get_terminal_size().columns >= WIDTH
+    print(overview.render(sums, notes, lines, theme=_printed_theme(), squads=squads), flush=True)
     if args.open and not _open(url or path.resolve().as_uri()):
         where = "the link above in your own browser" if url else "the file above in a browser"
         print(f"No browser could start on this host. Open {where}.", flush=True)
