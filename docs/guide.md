@@ -114,6 +114,8 @@ sees only the sessions of that cloud machine and no browser can reach the dashbo
 | Claude&nbsp;Code | `~/.claude/projects` (and any `~/.claude*` folder), with each session's subagents |
 | Codex | `~/.codex/sessions` and `archived_sessions` (and any `~/.codex*` folder) |
 | Pi | `~/.pi/agent/sessions`, and the folder set as Pi's `sessionDir` |
+| Antigravity (this fork) | `~/.gemini/antigravity`, with each session's subagents ([details](adapters/ANTIGRAVITY.md)) |
+| MCA (this fork) | `~/.local/share/mca/sessions`, with each session's subagents ([details](adapters/MCA.md)) |
 
 Codex compresses its older logs. HarnessTax reads them with Python 3.14 or later, the `zstandard` package or the `zstd`
 command, whichever is there, and says how many it could not read. More agents are coming soon.

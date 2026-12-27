@@ -1,3 +1,6 @@
+> [!NOTE]
+> This is my fork of [HarnessTax](https://github.com/HarnessTax/harnesstax), with [extra adapters](#added-in-this-fork) for Google Antigravity and MCA, my own coding agent.
+
 <div align="center">
 
 # HarnessTax
@@ -22,6 +25,21 @@ Every coding agent runs a model inside a harness, the software that decides what
 [paper](https://arxiv.org/abs/2612.05657) finds that, for a fixed model, the harness has little effect on success rate
 but a much larger effect on cost, which we call the harness tax. HarnessTax splits the cost of your own sessions with
 the paper's method.
+
+## Added in this fork
+
+| Agent | How it is read |
+|---|---|
+| Google Antigravity (desktop app) | [docs/adapters/ANTIGRAVITY.md](docs/adapters/ANTIGRAVITY.md) |
+| MCA (minimal-coding-agent), my own coding agent | [docs/adapters/MCA.md](docs/adapters/MCA.md) |
+
+These two adapters are my own work. They are not part of the paper or its results. To run this fork:
+
+```bash
+uvx --from git+https://github.com/aroramrinaal/harnesstax harnesstax all --open
+```
+
+The commands below install the original HarnessTax, which reads Claude Code, Codex and Pi.
 
 ## Getting started
 
