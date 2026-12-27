@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sys
+import types
 
 import pytest
 from test_report import uncolored
@@ -428,6 +429,7 @@ def _logs(computer):
 
 def test_all_with_nothing_to_read_leaves_the_dashboard_and_its_link_alone(computer, capsys, monkeypatch):
     monkeypatch.setattr(cli, "_link", lambda: pytest.fail("nothing to give a link to"))
+    monkeypatch.setattr(cli, "_start_server", lambda port, path: pytest.fail("nothing to give a link to"))
     shown = serve.page()
     shown.parent.mkdir(parents=True)
     shown.write_text("<p>the last dashboard</p>")
@@ -441,7 +443,8 @@ def test_all_with_nothing_to_read_leaves_the_dashboard_and_its_link_alone(comput
 
 def test_the_link_shows_only_the_dashboard_at_its_usual_place(computer, capsys, monkeypatch):
     asked = []
-    monkeypatch.setattr(cli, "_link", lambda: asked.append(1) or serve.Link("http://127.0.0.1:4829/secret/", 40143))
+    monkeypatch.setattr(cli, "_start_server", lambda port, path: asked.append((port, path)) or types.SimpleNamespace(server_port=4829))
+    monkeypatch.setattr(cli, "_serve_foreground", lambda server: None)
     other = computer / "other.html"
     assert cli.main(["all", _logs(computer), "--out", str(other)]) == 0
     out = capsys.readouterr().out.split(f"\nDashboard\n  {overview.MORE}\n")[1]
@@ -449,20 +452,28 @@ def test_the_link_shows_only_the_dashboard_at_its_usual_place(computer, capsys, 
     assert cli.main(["all", _logs(computer)]) == 0
     out = capsys.readouterr().out.split(f"\nDashboard\n  {overview.MORE}\n")[1]
     assert asked and out.splitlines() == [
+        "  Link: http://127.0.0.1:4829/", "  Press Ctrl+C to stop.", f"  File: {serve.page()}"]
+    bg_asked = []
+    monkeypatch.setattr(cli, "_link", lambda: bg_asked.append(1) or serve.Link("http://127.0.0.1:4829/secret/", 40143))
+    assert cli.main(["all", _logs(computer), "--background"]) == 0
+    out = capsys.readouterr().out.split(f"\nDashboard\n  {overview.MORE}\n")[1]
+    assert bg_asked and out.splitlines() == [
         "  Link: http://127.0.0.1:4829/secret/", "  The port changed: the last link used 40143.",
         "  It stops an hour after the last visit; the same command brings it back.", f"  File: {serve.page()}"]
 
 
 def test_with_remote_control_all_keeps_the_link_and_names_the_computer_it_opens_on(computer, capsys, monkeypatch):
     # Remote Control: the person may read this on a phone, or be at their computer, where the link opens.
+    monkeypatch.setattr(cli, "_start_server", lambda port, path: types.SimpleNamespace(server_port=4829))
+    monkeypatch.setattr(cli, "_serve_foreground", lambda server: None)
     monkeypatch.setattr(cli, "_link", lambda: serve.Link("http://127.0.0.1:4829/secret/"))
     monkeypatch.setattr(serve.socket, "gethostname", lambda: "studio")
     monkeypatch.delenv("SSH_CONNECTION", raising=False)
     monkeypatch.setenv("CLAUDE_CODE_BRIDGE_SESSION_ID", "session_x")
     assert cli.main(["all", _logs(computer)]) == 0
     assert capsys.readouterr().out.split(f"\nDashboard\n  {overview.MORE}\n")[1].splitlines() == [
-        "  These open on studio, where this session runs, not on a phone.", "  Link: http://127.0.0.1:4829/secret/",
-        "  It stops an hour after the last visit; the same command brings it back.", f"  File: {serve.page()}"]
+        "  These open on studio, where this session runs, not on a phone.", "  Link: http://127.0.0.1:4829/",
+        "  Press Ctrl+C to stop.", f"  File: {serve.page()}"]
     _cc_log(computer / ".claude" / "projects" / "-w" / "s2.jsonl")  # /ht all reads where the harnesses keep logs
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(
         {"hook_event_name": "UserPromptExpansion", "prompt": "/ht all", "transcript_path": ""})))
@@ -474,6 +485,7 @@ def test_with_remote_control_all_keeps_the_link_and_names_the_computer_it_opens_
 
 def test_in_the_cloud_all_says_no_browser_can_reach_the_dashboard(computer, capsys, monkeypatch):
     monkeypatch.setattr(cli, "_link", lambda: pytest.fail("no link: no browser could reach it"))
+    monkeypatch.setattr(cli, "_start_server", lambda port, path: pytest.fail("no link: no browser could reach it"))
     monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
     assert cli.main(["all", _logs(computer)]) == 0
     out = capsys.readouterr().out
@@ -511,11 +523,12 @@ def test_the_link_opens_whole_only_where_the_terminal_shows_links(computer, caps
     for key, value in env.items():
         monkeypatch.setenv(key, value)
     monkeypatch.setenv("NO_COLOR", "1")
-    monkeypatch.setattr(cli, "_link", lambda: serve.Link("http://127.0.0.1:4829/secret/"))
+    monkeypatch.setattr(cli, "_start_server", lambda port, path: types.SimpleNamespace(server_port=4829))
+    monkeypatch.setattr(cli, "_serve_foreground", lambda server: None)
     monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
     assert cli.main(["all", _logs(computer)]) == 0
     link = next(line for line in capsys.readouterr().out.splitlines() if line.startswith("  Link: "))
-    url = "http://127.0.0.1:4829/secret/"
+    url = "http://127.0.0.1:4829/"
     assert link == f"  Link: \x1b]8;;{url}\x1b\\{url}\x1b]8;;\x1b\\" if links else link == f"  Link: {url}"
 
 
@@ -524,7 +537,8 @@ def test_open_with_no_browser_says_where_the_link_is(computer, capsys, monkeypat
     for key in ("DISPLAY", "WAYLAND_DISPLAY", "BROWSER"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(cli.webbrowser, "open", lambda url: pytest.fail("no browser can start without a display"))
-    monkeypatch.setattr(cli, "_link", lambda: serve.Link("http://127.0.0.1:4829/secret/"))
+    monkeypatch.setattr(cli, "_start_server", lambda port, path: types.SimpleNamespace(server_port=4829))
+    monkeypatch.setattr(cli, "_serve_foreground", lambda server: None)
     assert cli.main(["all", _logs(computer), "--open"]) == 0
     assert capsys.readouterr().out.splitlines()[-1] == ("No browser could start on this host. Open the link above "
                                                         "in your own browser.")
@@ -532,7 +546,39 @@ def test_open_with_no_browser_says_where_the_link_is(computer, capsys, monkeypat
     monkeypatch.setenv("DISPLAY", ":0")
     monkeypatch.setattr(cli.webbrowser, "open", lambda url: opened.append(url) or True)
     assert cli.main(["all", _logs(computer), "--open"]) == 0
-    assert opened == ["http://127.0.0.1:4829/secret/"] and "No browser" not in capsys.readouterr().out
+    assert opened == ["http://127.0.0.1:4829/"] and "No browser" not in capsys.readouterr().out
+
+
+def test_all_port_flag_serves_on_requested_port_and_validates_errors(computer, capsys, monkeypatch):
+    import socket
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        free_port = probe.getsockname()[1]
+    served = []
+
+    def stop_after_one_check(server):
+        served.append(server.server_port)
+        server.server_close()
+
+    monkeypatch.setattr(cli, "_serve_foreground", stop_after_one_check)
+    assert cli.main(["all", _logs(computer), "--port", str(free_port)]) == 0
+    out = capsys.readouterr().out
+    assert f"Link: http://127.0.0.1:{free_port}/" in out and "Press Ctrl+C to stop." in out
+    assert served == [free_port]
+
+    # Busy port fails cleanly with a Problem
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        busy_port = taken.getsockname()[1]
+        assert cli.main(["all", _logs(computer), "--port", str(busy_port)]) == 1
+        assert f"port {busy_port} is already in use" in capsys.readouterr().err
+
+    # Invalid port and --port + --background
+    assert cli.main(["all", "--port", "70000"]) == 1
+    assert "invalid port" in capsys.readouterr().err
+    assert cli.main(["all", "--port", "4829", "--background"]) == 1
+    assert "--port cannot be combined with --background" in capsys.readouterr().err
 
 
 def test_pis_extension_names_its_own_command_for_bringing_the_link_back(computer, capsys, monkeypatch):
@@ -769,3 +815,56 @@ def test_out_needs_a_full_path_once_the_working_folder_is_gone(computer, monkeyp
     assert cli.main(["all", _logs(computer), "--no-link", "--out", "d.html"]) == 1
     assert "give --out a full path" in capsys.readouterr().err
     assert not (prices.home() / "d.html").exists()
+
+
+def test_all_harness_flag_filters_sessions_and_dashboard_payload(computer, capsys):
+    from make_logs import cc_assistant, cc_usage, cc_user, pi_reply, pi_usage, write
+
+    folder = computer / "mixed"
+    write(folder / "projects" / "-w" / "s1.jsonl", [
+        cc_user("u1", None, "hi"),
+        cc_assistant("a1", "u1", "r1", {"type": "text", "text": "ok"}, cc_usage(fresh=1000)),
+    ])
+    write(folder / "pi-s1.jsonl", [
+        {"type": "session", "id": "pi-1", "timestamp": "2026-01-01T00:00:00Z", "cwd": "/w"},
+        {"type": "message", "id": "e1", "parentId": None, "timestamp": "2026-01-01T00:00:00Z",
+         "message": {"role": "user", "content": "hi"}},
+        pi_reply("e2", "e1", "ok", pi_usage(1000)),
+    ])
+    out = computer / "pi-only.html"
+    assert cli.main(["all", str(folder), "--harness", "pi", "--no-link", "--out", str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert "Pi" in printed and "Claude Code" not in printed
+    match = re.search(r'<script id="harnesstax-data" type="application/json">(.*?)</script>', out.read_text(), re.S)
+    assert match is not None
+    payload = json.loads(match.group(1))
+    assert list(payload["summary"]["harnesses"]) == ["Pi"]
+    assert payload["summary"]["all"]["sessions"] == 1
+
+
+def test_single_session_report_supports_out_and_open_foreground_ui(computer, capsys, monkeypatch):
+    from make_logs import pi_reply, pi_usage, write
+
+    log = write(computer / "pi-one.jsonl", [
+        {"type": "session", "id": "pi-one", "timestamp": "2026-01-01T00:00:00Z", "cwd": "/w"},
+        {"type": "message", "id": "e1", "parentId": None, "timestamp": "2026-01-01T00:00:00Z",
+         "message": {"role": "user", "content": "hi"}},
+        pi_reply("e2", "e1", "ok", pi_usage(1000)),
+    ])
+    out = computer / "one-session.html"
+    assert cli.main([str(log), "--out", str(out), "--no-link"]) == 0
+    printed = capsys.readouterr().out
+    assert "Session UI" in printed and f"File: {out}" in printed
+    match = re.search(r'<script id="harnesstax-data" type="application/json">(.*?)</script>', out.read_text(), re.S)
+    assert match is not None
+    payload = json.loads(match.group(1))
+    assert payload["mode"] == "session" and payload["report"]["session"] == "pi-one"
+
+    started, opened, served = [], [], []
+    monkeypatch.setattr(cli, "_start_server", lambda port, path: started.append((port, path)) or types.SimpleNamespace(server_port=4829))
+    monkeypatch.setattr(cli, "_open", lambda url: opened.append(url) or True)
+    monkeypatch.setattr(cli, "_serve_foreground", lambda server: served.append(server.server_port))
+    assert cli.main([str(log), "--open", "--port", "4829"]) == 0
+    assert started == [(4829, prices.home() / "session.html")]
+    assert opened == ["http://127.0.0.1:4829/"]
+    assert served == [4829]

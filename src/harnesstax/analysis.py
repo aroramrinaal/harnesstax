@@ -42,6 +42,7 @@ def analyze(session: Session, result: Split) -> dict:
         "growth": _growth(session, result),
         "subagents": _subagents(session, result, total),
         "compactions": session.compactions,
+        "copied": session.copied,
         "days": _days(session, result),
         "unpriced": sorted(m for m in result.unpriced if m),
         "notes": session.notes + _usage_notes(session, result),
@@ -82,14 +83,17 @@ def _models(session: Session, counted: list[int]) -> list[str]:
 
 def _parts(result: Split, total: float) -> list[dict]:
     """Each part's cost and share over the session, in the order of PARTS, and the output last."""
+    return _parts_for(result.calls, total)
+
+
+def _parts_for(call_results: list, total: float) -> list[dict]:
+    """Each part's cost and share across a slice of CallCost objects, in the order of PARTS, and output last."""
     cost = defaultdict(float)
-    tokens = defaultdict(float)
-    for c in result.calls:
+    for c in call_results:
         for part, value in c.parts.items():
             cost[part] += value
-            tokens[part] += c.tokens.get(part, 0.0)
         cost["output"] += c.output
-    reasoning = sum(c.reasoning for c in result.calls)
+    reasoning = sum(c.reasoning for c in call_results)
     rows = [{"part": p, "label": LABELS[p], "group": group(p), "cost": cost[p], "share": _fraction(cost[p], total)}
             for p in PARTS if cost.get(p)]
     rows.append({"part": "output", "label": "Output", "group": "output", "cost": cost["output"],
@@ -220,10 +224,8 @@ def _unused_servers(rows: dict[str, dict], names: dict[str, str], declared: dict
     return dict(sorted(((k, v) for k, v in servers.items() if not v["called"]), key=lambda kv: -kv[1]["cost"]))
 
 
-def _growth(session: Session, result: Split) -> dict | None:
-    """The main agent's prefix and accumulated context, summed call by call (paper, Appendix C.3)."""
-    calls = [(c, result.calls[i]) for i, c in enumerate(session.calls)
-             if c.agent == "main" and c.role == "main" and c.usage.input]
+def _growth_for(calls: list) -> dict | None:
+    """Prefix and accumulated context summed call by call (paper, Appendix C.3) for one agent's input-bearing calls."""
     if not calls:
         return None
     prefix = context = 0.0
@@ -242,6 +244,74 @@ def _growth(session: Session, result: Split) -> dict | None:
         "last_input": calls[-1][0].usage.input,
         "max_input": max(c.usage.input for c, _ in calls),
     }
+
+
+def _growth(session: Session, result: Split) -> dict | None:
+    """The main agent's prefix and accumulated context, summed call by call (paper, Appendix C.3)."""
+    calls = [(c, result.calls[i]) for i, c in enumerate(session.calls)
+             if c.agent == "main" and c.role == "main" and c.usage.input]
+    return _growth_for(calls)
+
+
+def _subagent_runs(session: Session, result: Split, total: float) -> list[dict]:
+    """Per-subagent breakdown for interactive single-session inspection: cost split, context growth, models, tools."""
+    by_agent: dict[str, list[tuple[int, object, object]]] = defaultdict(list)
+    for i, c in enumerate(session.calls):
+        if c.role == "subagent" and (c.usage.input or c.usage.output):
+            by_agent[c.agent].append((i, c, result.calls[i]))
+
+    tools_by_agent: dict[str, dict[str, dict[str, float | int]]] = defaultdict(dict)
+    for t in session.tool_calls:
+        if t.agent == "main":
+            continue
+        bucket = tools_by_agent[t.agent].setdefault(t.name, {"calls": 0, "cost": 0.0})
+        bucket["calls"] = int(bucket["calls"]) + 1
+        if t.output and t.output in result.items:
+            bucket["cost"] = float(bucket["cost"]) + result.items[t.output].cost
+
+    runs = []
+    for agent in session.agents.values():
+        if agent.id == "main":
+            continue
+        entries = by_agent.get(agent.id, [])
+        call_results = [rc for _, _, rc in entries]
+        run_cost = sum(rc.total for rc in call_results)
+        unpriced = sum(1 for rc in call_results if not rc.priced and result.unit == "$")
+        model_counts: dict[str, int] = defaultdict(int)
+        for _, c, _ in entries:
+            if c.model:
+                model_counts[c.model] += 1
+        models = sorted(model_counts, key=lambda m: (-model_counts[m], m))
+        groups = {"prefix": 0.0, "user": 0.0, "context": 0.0, "other": 0.0, "output": 0.0}
+        for rc in call_results:
+            for part, value in rc.parts.items():
+                g = group(part)
+                groups[g] = groups.get(g, 0.0) + value
+            groups["output"] += rc.output
+        input_calls = [(c, rc) for _, c, rc in entries if c.usage.input]
+        agent_tools = tools_by_agent.get(agent.id, {})
+        top_tools = sorted(
+            [{"name": name, "calls": int(v["calls"]), "cost": float(v["cost"])} for name, v in agent_tools.items()],
+            key=lambda r: (-r["cost"], -r["calls"], r["name"]),
+        )[:8]
+        runs.append({
+            "id": agent.id,
+            "type": agent.type,
+            "parent": agent.parent,
+            "description": agent.description,
+            "models": models,
+            "calls": len(entries),
+            "tool_calls": sum(int(v["calls"]) for v in agent_tools.values()),
+            "cost": run_cost,
+            "share": _fraction(run_cost, total),
+            "unpriced": unpriced,
+            "groups": groups,
+            "parts": _parts_for(call_results, run_cost),
+            "growth": _growth_for(input_calls),
+            "top_tools": top_tools,
+        })
+    runs.sort(key=lambda r: (-r["cost"], -r["calls"], r["id"]))
+    return runs
 
 
 def _subagents(session: Session, result: Split, total: float) -> dict:
@@ -271,6 +341,7 @@ def _subagents(session: Session, result: Split, total: float) -> dict:
         "cost": cost,
         "share": _fraction(cost, total),
         "by_type": dict(sorted(by_type.items(), key=lambda kv: -kv[1]["cost"])),
+        "runs": _subagent_runs(session, result, total),
         "repeated_tool_calls": len(repeats),
         "repeated_output_cost": sum(cost for cost, _ in repeats),
         "repeat_examples": [what for _, what in repeats[:3]],

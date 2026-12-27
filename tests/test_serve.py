@@ -390,3 +390,27 @@ def test_with_remote_control_it_names_the_computer_and_in_the_cloud_gives_no_lin
     assert "  ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:4829:127.0.0.1:4829 alice@192.0.2.10" in lines
     assert serve.describe(file, None, remote="cloud") == [
         "This session runs in the cloud, where no browser can reach the dashboard.", f"File: {file}"]
+
+
+def test_foreground_server_serves_custom_file_and_stops_on_ctrl_c(tmp_path):
+    custom = tmp_path / "custom.html"
+    custom.write_text("<p>foreground</p>")
+    port = _free_port()
+    srv = serve.open_server(port=port, file=custom)
+    assert srv.server_port == port
+    thread = threading.Thread(target=serve.serve_forever, args=(srv,), daemon=True)
+    thread.start()
+    try:
+        with OPEN(f"http://127.0.0.1:{port}/") as response:
+            assert response.read() == b"<p>foreground</p>" and _guarded(response.headers)
+    finally:
+        srv.shutdown()
+        thread.join(5)
+    # Port is immediately reusable after shutdown
+    rebound = serve.open_server(port=port, file=custom)
+    rebound.server_close()
+    assert serve.describe(custom, f"http://127.0.0.1:{port}/", foreground=True) == [
+        f"Link: http://127.0.0.1:{port}/",
+        "Press Ctrl+C to stop.",
+        f"File: {custom}",
+    ]

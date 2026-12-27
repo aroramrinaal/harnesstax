@@ -1,8 +1,11 @@
 """The Codex adapter on hand-written rollouts: what each kind of record becomes, and that each billed call counts
 once."""
 
+import json
+
 from make_logs import CodexTotal, codex_agent_message, codex_row, codex_text, codex_usage, token_count, write
 
+from harnesstax import logs
 from harnesstax.adapters import codex
 from harnesstax.analysis import analyze
 from harnesstax.report import render
@@ -322,3 +325,75 @@ def test_codexs_auto_review_is_a_subagent_of_its_own_whose_model_has_no_price(tm
     assert r["subagents"]["unpriced"] == 1 and r["subagents"]["unpriced_models"] == ["codex-auto-review"]
     text = " ".join(render(r).split())
     assert "Subagents: 1 started, 1 call, no price (codex-auto-review)" in text and "$0.00 (0%)" not in text
+
+
+THREAD, PART = "01a00000-0000-7000-8000-000000000001", "01a00000-0000-7000-8000-000000000002"
+
+
+def _edited_thread(folder, base=True):
+    """A thread whose second prompt the user edited: Codex goes on in another rollout, whose totals start over and
+    whose first record says how much of the first rollout's history it keeps."""
+    def numbered(rows, start=0):
+        return [{**r, "ordinal": n} for n, r in enumerate(rows, start)]
+
+    first, second = CodexTotal(), CodexTotal()
+    kept = [
+        codex_row("session_meta", {"id": THREAD, "cwd": "/w"}),
+        codex_row("event_msg", {"type": "task_started"}),
+        codex_row("turn_context", {"model": "gpt-5.6-sol"}),
+        codex_row("response_item", codex_text("user", "explain the code")),
+        codex_row("response_item", codex_text("assistant", "It adds two numbers.")),
+        first.count(codex_usage(1000, out=50)),
+        codex_row("event_msg", {"type": "task_complete"}),
+    ]
+    replaced = [
+        codex_row("event_msg", {"type": "task_started"}),
+        codex_row("response_item", codex_text("user", "delete it")),
+        codex_row("response_item", codex_text("assistant", "Deleted.")),
+        first.count(codex_usage(1100, cached=1000, out=20)),
+    ]
+    history = {"history_base": {"thread_id": THREAD, "end_ordinal_exclusive": len(kept)}} if base else {}
+    goes_on = [
+        codex_row("session_meta", {"id": THREAD, "cwd": "/w", **history}),
+        codex_row("event_msg", {"type": "task_started"}),
+        codex_row("turn_context", {"model": "gpt-5.6-sol"}),
+        codex_row("response_item", codex_text("user", "test it")),
+        codex_row("response_item", codex_text("assistant", "Tested.")),
+        second.count(codex_usage(5000, cached=900, out=30)),  # more than the first rollout's total: not a hidden call
+    ]
+    return (write(folder / f"rollout-2026-01-01T00-00-00-{THREAD}.jsonl", numbered(kept + replaced)),
+            write(folder / f"rollout-2026-01-01T00-05-00-{THREAD}_{PART}.jsonl", numbered(goes_on, len(kept))))
+
+
+def test_a_thread_in_two_rollouts_is_one_session(tmp_path):
+    first, second = _edited_thread(day_folder(tmp_path))
+    s = codex.load(first)
+    assert [c.usage.input for c in s.calls] == [1000, 1100, 5000] and s.path == str(first)
+    # The second rollout keeps the first turn, not the prompt that was edited.
+    assert s.calls[2].keep == 2 and [it.part for it in s.calls[2].new] == ["user"]
+    assert codex.load(second).path == str(first)  # either file gives the whole session
+    assert logs.everywhere([tmp_path]) == [("codex", first)] and logs.read_with("codex", first) == [second]
+
+
+def test_a_thread_that_starts_over_in_its_second_rollout_keeps_no_history(tmp_path):
+    s = codex.load(_edited_thread(day_folder(tmp_path), base=False)[0])
+    assert len(s.calls) == 3 and s.calls[2].keep == 0
+
+
+def test_a_rollout_archived_twice_is_read_once(tmp_path):
+    first, second = _edited_thread(day_folder(tmp_path))
+    archive = tmp_path / "archived_sessions"
+    archive.mkdir()
+    (archive / second.name).write_text(second.read_text())
+    assert len(codex.load(first).calls) == 3
+
+
+def test_the_same_usage_in_a_threads_second_rollout_is_another_call(tmp_path):
+    """Asking again after an edit can cost the same tokens: with the totals starting over, the second rollout's first
+    token_count then looks like a repeat of the first rollout's."""
+    first, second = _edited_thread(day_folder(tmp_path), base=False)
+    only = CodexTotal().count(codex_usage(1000, out=50))
+    for file in (first, second):
+        rows = [json.loads(line) for line in file.read_text().splitlines()]
+        write(file, [r for r in rows if r["payload"].get("type") != "token_count"][:5] + [only])
+    assert [c.usage.input for c in codex.load(first).calls] == [1000, 1000]

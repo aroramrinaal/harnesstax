@@ -29,7 +29,7 @@ from typing import Callable, Iterator
 
 from . import dashboard, overview, prices, serve
 from .adapters import claude_code, codex
-from .formatting import PALETTES, plural, terminal_styles
+from .formatting import PALETTES, WIDTH, plural, terminal_styles
 from .logs import HARNESSES, TITLES, detect, everywhere, find_id, latest, report, written_by
 from .report import NO_CALLS, calls, render, summary
 
@@ -149,14 +149,26 @@ def _report_parser() -> argparse.ArgumentParser:
                    "a report's first line shows it")
     p.add_argument("--json", action="store_true", help="print the report as JSON")
     p.add_argument("--save", action="store_true", help=f"also save it in {reports_dir()}")
+    p.add_argument("--open", action="store_true", help="open a dedicated single-session web UI in a browser")
+    p.add_argument("--port", type=int, metavar="PORT", help=f"port for the single-session web UI server (default: "
+                   f"{serve.PORT}, or any free port)")
+    p.add_argument("--out", type=Path, metavar="FILE", help="write the single-session web UI HTML to FILE")
+    p.add_argument("--no-link", action="store_true", help="with --out/--open: only write the HTML file, no server")
     p.add_argument("--tty", action="store_true", help=argparse.SUPPRESS)  # print to the terminal (used after /exit)
     p.add_argument("--after", type=int, help=argparse.SUPPRESS)  # with --tty: print once this process has exited
     return p
 
 
 def _report_command(argv: list[str]) -> int:
-    """`harnesstax report`: one session's report, as text or JSON."""
+    """`harnesstax report`: one session's report, as text, JSON, or a dedicated single-session web UI."""
     args = _report_parser().parse_args(argv)
+    if args.port is not None and not (0 <= args.port <= 65535):
+        raise Problem(f"invalid port: {args.port}. Give a number between 0 and 65535.")
+    if args.out:
+        try:
+            args.out = args.out.absolute()
+        except OSError:
+            raise Problem("the folder you are in no longer exists: give --out a full path.") from None
     path = _session_path(args)
     result = report(path, args.harness)
     if not calls(result):
@@ -171,8 +183,29 @@ def _report_command(argv: list[str]) -> int:
         text = render(result, theme=_printed_theme(result["harness"] == "Claude Code"))
     if args.tty:
         _to_terminal(text, args.after)
-    else:
-        print(text)
+        return 0
+    print(text, flush=True)
+
+    wants_ui = bool(args.open or args.port is not None or args.out is not None)
+    if not wants_ui:
+        return 0
+    if not calls(result):
+        return 0
+
+    html_path = dashboard.write_session(result, args.out or (prices.home() / "session.html"))
+    remote = _seen_remotely()
+    wants_server = not args.no_link and remote != "cloud" and (args.out is None or args.port is not None or args.open)
+    server = _start_server(args.port, html_path) if wants_server else None
+    url = f"http://127.0.0.1:{server.server_port}/" if server is not None else None
+    lines = serve.describe(html_path, url, remote=remote, foreground=server is not None)
+    if url and sys.stdout.isatty() and _hyperlinks():
+        lines = [line.replace(url, _hyperlink(url)) if line.startswith("Link: ") else line for line in lines]
+    print("\nSession UI\n" + "\n".join(f"  {line}" for line in lines), flush=True)
+    if args.open and not _open(url or html_path.resolve().as_uri()):
+        where = "the link above in your own browser" if url else "the file above in a browser"
+        print(f"No browser could start on this host. Open {where}.", flush=True)
+    if server is not None:
+        _serve_foreground(server)
     return 0
 
 
@@ -246,17 +279,26 @@ def _all_parser() -> argparse.ArgumentParser:
     p = _parser("harnesstax all", "Every session on this host: an overview, and a dashboard at a link.")
     p.add_argument("folders", nargs="*", type=Path, metavar="FOLDER", help="read the session logs in these folders "
                    "instead of where the harnesses keep them")
-    p.add_argument("--out", type=Path, metavar="FILE", help=f"write the dashboard to FILE, with no link to it (by "
-                   f"default: {serve.page()})")
+    p.add_argument("--harness", choices=tuple(HARNESSES), help="only include sessions from this harness")
+    p.add_argument("--out", type=Path, metavar="FILE", help=f"write the dashboard to FILE, with no link to it unless "
+                   f"--port is given (by default: {serve.page()})")
+    p.add_argument("--port", type=int, metavar="PORT", help=f"port for the foreground dashboard server (default: "
+                   f"{serve.PORT}, or any free port)")
     p.add_argument("--open", action="store_true", help="open the dashboard in a browser")
     p.add_argument("--no-link", action="store_true", help="only write the dashboard's file, with no server on this "
                    "host to give it a link")
+    p.add_argument("--background", action="store_true", help="run the dashboard server in the background for an hour "
+                   "instead of in the foreground")
     return p
 
 
 def _all(argv: list[str]) -> int:
     """`harnesstax all`: the overview of every session, and the dashboard."""
     args = _all_parser().parse_args(argv)
+    if args.port is not None and not (0 <= args.port <= 65535):
+        raise Problem(f"invalid port: {args.port}. Give a number between 0 and 65535.")
+    if args.port is not None and args.background:
+        raise Problem("--port cannot be combined with --background.")
     for folder in args.folders:
         if not folder.exists():
             raise Problem(f"no such folder: {folder}")
@@ -267,26 +309,56 @@ def _all(argv: list[str]) -> int:
             raise Problem("the folder you are in no longer exists: give --out a full path.") from None
     theme, remote = _theme(), _seen_remotely()
     prices.table()  # what it says of a price file it leaves out prints now, above the coin, not among its lines
+    # Pi's extension runs `all` with HARNESSTAX_AGAIN and expects it to exit immediately with a background link.
+    background = args.background or bool(os.environ.get("HARNESSTAX_AGAIN"))
+    link = None
+    server = None
     with _working(theme) as progress:  # reading the logs and starting the link's server
-        sums, notes, path = everything(args.folders, args.out, progress)
-        # The link shows the dashboard at its usual place only, so that writing one elsewhere (--out) leaves it alone.
-        # A phone or a browser following the session from elsewhere could not open it.
+        sums, notes, path = (everything(args.folders, args.out, progress, args.harness)
+                             if args.harness else everything(args.folders, args.out, progress))
+        # The link shows the dashboard at its usual place only (unless --port is given), so that writing one
+        # elsewhere (--out) leaves it alone. A phone or a browser following the session from elsewhere could not open it.
         usual = path is not None and path.resolve() == serve.page().resolve()
-        link = _link() if usual and not args.no_link and remote != "cloud" else None
+        wants_server = path is not None and not args.no_link and remote != "cloud" and (usual or args.port is not None)
+        if wants_server and background:
+            link = _link()
+        elif wants_server:
+            server = _start_server(args.port, path)
     if path is None:  # nothing found: the dashboard and its link stay as they were
         print(overview.render(sums, notes))
         return 1
-    url = link and link.url
+    foreground = server is not None
+    url = f"http://127.0.0.1:{server.server_port}/" if server is not None else (link and link.url)
     # What brings a stopped link back: Pi's extension runs this command for /ht all, and says so in HARNESSTAX_AGAIN.
     again = os.environ.get("HARNESSTAX_AGAIN") or "the same command"  # it may have been uvx harnesstax all
-    lines = serve.describe(path, url, link and link.was, again, remote)
+    lines = serve.describe(path, url, link and link.was, again, remote, foreground=foreground)
     if url and sys.stdout.isatty() and _hyperlinks():
         lines = [line.replace(url, _hyperlink(url)) if line.startswith("Link: ") else line for line in lines]
-    print(overview.render(sums, notes, lines, theme=_printed_theme()))
+    # Squads are for a terminal wide enough: Pi's panel, which reads a pipe, wraps rows when it is narrow.
+    columns = shutil.get_terminal_size().columns
+    squads = columns if sys.stdout.isatty() and columns >= WIDTH else 0
+    print(overview.render(sums, notes, lines, theme=_printed_theme(), squads=squads), flush=True)
     if args.open and not _open(url or path.resolve().as_uri()):
         where = "the link above in your own browser" if url else "the file above in a browser"
-        print(f"No browser could start on this host. Open {where}.")
+        print(f"No browser could start on this host. Open {where}.", flush=True)
+    if server is not None:
+        _serve_foreground(server)
     return 0
+
+
+def _start_server(port: int | None, path: Path):
+    """Bind the foreground dashboard server. Raises Problem when an explicit `--port` is taken."""
+    try:
+        return serve.open_server(port=port, file=path)
+    except OSError as e:
+        if port is not None:
+            raise Problem(str(e)) from None
+        return None
+
+
+def _serve_foreground(server) -> None:
+    """Block serving the dashboard until Ctrl+C (SIGINT) or SIGTERM."""
+    serve.serve_forever(server)
 
 
 def _link() -> serve.Link | None:
@@ -329,17 +401,17 @@ def _hyperlink(url: str) -> str:
 
 
 def everything(folders: list[Path] | None = None, out: Path | None = None,
-               progress: Callable[[int, int], None] | None = None):
+               progress: Callable[[int, int], None] | None = None, harness: str | None = None):
     """Read every session and write the dashboard (at `out`, by default where the link shows it), telling `progress`
     how many of the logs to read have been read. Return the sums, notes on what was left out, and the dashboard's
     path: None when no session was found, and then nothing is written, so that an empty page does not take the place
     of the last one, which the link may be showing."""
-    reports, failed = overview.collect(everywhere(folders), progress)
+    reports, failed = overview.collect(everywhere(folders, harness), progress)
     sums = overview.summarize(reports)
     notes = overview.notes(sums, failed)
     if not sums["all"]["sessions"]:
         return sums, notes, None
-    return sums, notes, dashboard.write(sums, reports, out or serve.page(), notes, _where(folders))
+    return sums, notes, dashboard.write(sums, reports, out or serve.page(), notes, _where(folders, harness))
 
 
 @contextmanager
@@ -393,11 +465,10 @@ def _live(stream) -> int:
         return 0
 
 
-def _where(folders: list[Path] | None) -> str:
+def _where(folders: list[Path] | None, harness: str | None = None) -> str:
     """Where the sessions were found, for the dashboard's title."""
-    if not folders:
-        return "on this host"
-    return f"in {folders[0]}" if len(folders) == 1 else f"in {len(folders)} folders"
+    base = "on this host" if not folders else (f"in {folders[0]}" if len(folders) == 1 else f"in {len(folders)} folders")
+    return f"{TITLES[harness]} {base}" if harness else base
 
 
 def _last_parser() -> argparse.ArgumentParser:

@@ -8,9 +8,10 @@ import subprocess
 import pytest
 from make_logs import cc_assistant, cc_usage, cc_user, codex_row, codex_text, pi_message, pi_usage, token_count, write
 
-from harnesstax import prices
+from harnesstax import logs, overview, prices
 from harnesstax.adapters import can_read_zst, claude_code, codex, label, pi
 from harnesstax.analysis import analyze
+from harnesstax.report import ALL_COPIED, render
 from harnesstax.split import split
 
 
@@ -51,6 +52,26 @@ def test_claude_code_chain_compaction_and_subagent(tmp_path):
     report = analyze(s, split(s))
     assert [t["name"] for t in report["tools"]["never_called"]] == ["WebFetch"]
     assert report["subagents"]["by_type"]["Explore"]["calls"] == 1
+
+
+def test_claude_code_reads_subagents_nested_under_workflows(tmp_path):
+    """Workflow fan-outs write subagents under subagents/workflows/<run>/agent-*.jsonl."""
+    from harnesstax import logs
+    path = write(tmp_path / "s1.jsonl", [
+        cc_user("u-01", None, "run workflow"),
+        cc_assistant("a-02", "u-01", "r1", {"type": "text", "text": "started"}, cc_usage(fresh=500)),
+    ])
+    nested = write(tmp_path / "s1" / "subagents" / "workflows" / "run-1" / "agent-wf1.jsonl", [
+        cc_user("v-01", None, "worker task"),
+        cc_assistant("y-02", "v-01", "q1", {"type": "text", "text": "done"}, cc_usage(fresh=300)),
+    ])
+    meta = nested.with_name("agent-wf1.meta.json")
+    meta.write_text(json.dumps({"agentType": "worker", "description": "workflow fan-out"}))
+
+    s = claude_code.load(path)
+    assert [c.agent for c in s.calls] == ["main", "wf1"]
+    assert s.agents["wf1"].type == "worker" and s.agents["wf1"].description == "workflow fan-out"
+    assert logs.read_with("claude-code", path) == sorted([nested, meta])
 
 
 def test_codex_calls_compaction_and_tool_definitions(tmp_path):
@@ -336,3 +357,58 @@ def test_claude_code_cache_writes_count_when_the_breakdown_is_zeros(tmp_path):
     first, second = claude_code.load(write(tmp_path / "s.jsonl", rows)).calls
     assert (first.usage.cache_write, first.usage.cache_write_long) == (1000, 0)
     assert (second.usage.cache_write, second.usage.cache_write_long) == (300, 700)
+
+
+def _branched(tmp_path):
+    """A Claude Code session of two calls, and a branch off it: its log starts with a copy of the session's entries,
+    with the same uuids and its own session id, then goes on with a call of its own."""
+    folder = tmp_path / "projects" / "-w"
+    tool = {"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/w/a.py"}}
+    history = [
+        cc_user("u-01", None, "read it"),
+        cc_assistant("a-02", "u-01", "r1", tool, cc_usage(fresh=1000, out=50)),
+        cc_user("u-03", "a-02", [{"type": "tool_result", "tool_use_id": "t1", "content": "x" * 900}]),
+        cc_assistant("a-04", "u-03", "r2", {"type": "text", "text": "Read."}, cc_usage(fresh=400, read=1000)),
+    ]
+    own = [cc_user("u-05", "a-04", "now fix it"),
+           cc_assistant("a-06", "u-05", "r3", {"type": "text", "text": "Fixed."}, cc_usage(fresh=30, read=1400))]
+    began = {"type": "queue-operation", "timestamp": "2026-01-01T00:00:04.5Z"}
+    main = write(folder / "main.jsonl", [{**r, "sessionId": "main"} for r in history])
+    branch = write(folder / "branch.jsonl", [began] + [{**r, "sessionId": "branch"} for r in history + own])
+    return main, branch
+
+
+def test_a_branched_claude_code_session_counts_only_its_own_calls(tmp_path):
+    main, branch = _branched(tmp_path)
+    s = claude_code.load(branch)
+    assert len(claude_code.load(main).calls) == 2 and claude_code.load(main).copied == 0
+    assert [c.usage.fresh for c in s.calls] == [30] and s.copied == 2 and s.tool_calls == []
+    # What it copied is the context of its first call.
+    assert [it.part for it in s.calls[0].new] == ["user", "response", "tool_output", "response", "user"]
+    assert any("2 model calls counted there" in n for n in s.notes)
+    assert logs.read_with("claude-code", branch) == [main] and logs.read_with("claude-code", main) == []
+
+
+def test_a_copied_claude_code_call_counts_when_its_original_is_gone(tmp_path):
+    main, branch = _branched(tmp_path)
+    main.unlink()
+    assert len(claude_code.load(branch).calls) == 3 and claude_code.load(branch).copied == 0
+
+
+def test_a_plain_copy_of_a_claude_code_session_holds_no_calls_of_its_own(tmp_path):
+    """The same log under another name: its entries still name the session they are from, which counts them."""
+    main, _ = _branched(tmp_path)
+    copy = main.with_name("a-copy.jsonl")  # (sorts before the original)
+    copy.write_text(main.read_text())
+    assert len(claude_code.load(main).calls) == 2 and claude_code.load(copy).calls == []
+    assert render(logs.report(copy)) == ALL_COPIED
+
+
+def test_every_claude_code_request_counts_once_over_all_sessions(tmp_path):
+    _branched(tmp_path)
+    sums = overview.summarize(overview.collect(logs.everywhere([tmp_path]))[0])["all"]
+    once = [cc_usage(fresh=1000, out=50), cc_usage(fresh=400, read=1000), cc_usage(fresh=30, read=1400)]
+    p = prices.price("claude-opus-4-8")
+    cost = sum(u["input_tokens"] * p.input + u["cache_read_input_tokens"] * p.cache_read
+               + u["output_tokens"] * p.output for u in once) / 1e6
+    assert sums["sessions"] == 2 and abs(sums["total"] - cost) < 1e-9

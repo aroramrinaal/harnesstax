@@ -2,7 +2,7 @@
   "about": "Dollars per million tokens. cache_write is the default cache lifetime (5 minutes at Anthropic, 30 minutes at OpenAI); cache_write_long is the long one (1 hour at Anthropic, 12 hours at OpenAI). 'long' gives the prices of a request whose input is above 'above' tokens. Override or add models in ~/.harnesstax/prices.json.",
   "sources": {
     "anthropic": "https://platform.claude.com/docs/en/about-claude/pricing, read 2026-11-25",
-    "openai": "https://developers.openai.com/api/docs/pricing, read 2026-11-25 (standard tier)",
+    "openai": "https://developers.openai.com/api/docs/pricing, read 2026-11-25 (standard tier); gpt-5.6-sol read 2026-12-28 (list price, after its promotion)",
     "paper": "HarnessTax paper, Table 'Models and prices' (Kimi K3)"
   },
   "models": {
@@ -12,6 +12,7 @@
     "claude-mythos-5-1": {"input": 10, "cache_read": 0.25, "cache_write": 12.5, "cache_write_long": 20, "output": 50},
     "claude-fable-5": {"input": 10, "cache_read": 1, "cache_write": 12.5, "cache_write_long": 20, "output": 50},
     "claude-mythos-5": {"input": 10, "cache_read": 1, "cache_write": 12.5, "cache_write_long": 20, "output": 50},
+    "claude-opus-5-6": {"input": 4, "cache_read": 0.2, "cache_write": 5, "cache_write_long": 8, "output": 20},
     "claude-opus-5-5": {"input": 4, "cache_read": 0.2, "cache_write": 5, "cache_write_long": 8, "output": 20},
     "claude-opus-5": {"input": 5, "cache_read": 0.5, "cache_write": 6.25, "cache_write_long": 10, "output": 25},
     "claude-opus-4-8": {"input": 5, "cache_read": 0.5, "cache_write": 6.25, "cache_write_long": 10, "output": 25},
@@ -20,6 +21,7 @@
     "claude-opus-4-5": {"input": 5, "cache_read": 0.5, "cache_write": 6.25, "cache_write_long": 10, "output": 25},
     "claude-opus-4-1": {"input": 15, "cache_read": 1.5, "cache_write": 18.75, "cache_write_long": 30, "output": 75},
     "claude-opus-4": {"input": 15, "cache_read": 1.5, "cache_write": 18.75, "cache_write_long": 30, "output": 75},
+    "claude-sonnet-5-6": {"input": 2, "cache_read": 0.1, "cache_write": 2.5, "cache_write_long": 4, "output": 10},
     "claude-sonnet-5-5": {"input": 2, "cache_read": 0.1, "cache_write": 2.5, "cache_write_long": 4, "output": 10},
     "claude-sonnet-5": {"input": 2, "cache_read": 0.2, "cache_write": 2.5, "cache_write_long": 4, "output": 10},
     "claude-sonnet-4-6": {"input": 3, "cache_read": 0.3, "cache_write": 3.75, "cache_write_long": 6, "output": 15},
@@ -29,6 +31,8 @@
       "long": {"above": 100000, "input": 0.5, "cache_read": 0.05, "cache_write": 0.625, "cache_write_long": 1, "output": 2.5}},
     "claude-haiku-4-5": {"input": 1, "cache_read": 0.1, "cache_write": 1.25, "cache_write_long": 2, "output": 5},
 
+    "gpt-6.3-astra": {"input": 8, "cache_read": 0.4, "cache_write": 10, "cache_write_long": 20, "output": 40,
+      "long": {"above": 272000, "input": 16, "cache_read": 0.8, "cache_write": 20, "cache_write_long": 40, "output": 60}},
     "gpt-6.2-astra": {"input": 8, "cache_read": 0.4, "cache_write": 10, "cache_write_long": 20, "output": 40,
       "long": {"above": 272000, "input": 16, "cache_read": 0.8, "cache_write": 20, "cache_write_long": 40, "output": 60}},
     "gpt-6.2-sol": {"input": 2, "cache_read": 0.1, "cache_write": 2.5, "cache_write_long": 5, "output": 10,
@@ -43,12 +47,18 @@
       "long": {"above": 272000, "input": 4, "cache_read": 0.4, "cache_write": 5, "cache_write_long": 10, "output": 15}},
     "gpt-6-luna": {"input": 0.1, "cache_read": 0.01, "cache_write": 0.125, "cache_write_long": 0.25, "output": 0.5,
       "long": {"above": 272000, "input": 0.2, "cache_read": 0.02, "cache_write": 0.25, "cache_write_long": 0.5, "output": 0.75}},
-    "gpt-5.6-sol": {"input": 4, "cache_read": 0.4, "cache_write": 5, "cache_write_long": 10, "output": 20,
-      "long": {"above": 272000, "input": 8, "cache_read": 0.8, "cache_write": 10, "cache_write_long": 20, "output": 30}},
+    "gpt-5.6-sol": {"input": 5, "cache_read": 0.5, "cache_write": 6.25, "cache_write_long": 12.5, "output": 30,
+      "long": {"above": 272000, "input": 10, "cache_read": 1, "cache_write": 12.5, "cache_write_long": 25, "output": 45}},
     "gpt-5.6-terra": {"input": 2, "cache_read": 0.2, "cache_write": 2.5, "cache_write_long": 5, "output": 12,
       "long": {"above": 272000, "input": 4, "cache_read": 0.4, "cache_write": 5, "cache_write_long": 10, "output": 18}},
     "gpt-5.6-luna": {"input": 0.2, "cache_read": 0.02, "cache_write": 0.25, "cache_write_long": 0.5, "output": 1.2,
       "long": {"above": 272000, "input": 0.4, "cache_read": 0.04, "cache_write": 0.5, "cache_write_long": 1, "output": 1.8}},
+    "gpt-5.5": {"input": 5, "cache_read": 0.5, "cache_write": 5, "cache_write_long": 5, "output": 30,
+      "long": {"above": 272000, "input": 10, "cache_read": 1, "cache_write": 10, "cache_write_long": 10, "output": 45}},
+    "gpt-5.4": {"input": 2.5, "cache_read": 0.25, "cache_write": 2.5, "cache_write_long": 2.5, "output": 15,
+      "long": {"above": 272000, "input": 5, "cache_read": 0.5, "cache_write": 5, "cache_write_long": 5, "output": 22.5}},
+    "gpt-5.4-mini": {"input": 0.75, "cache_read": 0.075, "cache_write": 0.75, "cache_write_long": 0.75, "output": 4.5},
+    "gpt-5.4-nano": {"input": 0.2, "cache_read": 0.02, "cache_write": 0.2, "cache_write_long": 0.2, "output": 1.25},
 
     "kimi-k3": {"input": 3, "cache_read": 0.3, "cache_write": 3.75, "cache_write_long": 3.75, "output": 15}
   }

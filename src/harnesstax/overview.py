@@ -10,6 +10,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import statistics
 import time
 from collections import defaultdict
@@ -20,13 +21,13 @@ from pathlib import Path
 
 from . import __version__, logs, prices
 from .adapters import can_read_zst
-from .formatting import (PALETTES, dollars, listing, paint, paint_spans, parts_table, percent, plural, printable,
-                         share_out, terminal_styles, wrap)
+from .formatting import (COST, END, PALETTES, SHARE, SQUADS, dollars, foreground, listing, paint, paint_spans,
+                         parts_table, percent, plural, printable, share_out, shorten, terminal_styles, wrap)
 from .report import calls
 from .session import GROUP_LABELS, LABELS, PARTS, group
 
-CACHE_VERSION = 7  # raise it when the report's data changes, so that cached reports are made again (7: "User prompts")
-HARNESS_ORDER = ("Claude Code", "Codex", "Pi")
+CACHE_VERSION = 10  # raise it when the report's data changes, so that cached reports are made again (10: a call copied into several logs counts once)
+HARNESS_ORDER = ("Claude Code", "Codex", "Pi", "MCA", "Antigravity")
 WORKERS = 8  # at most this many processes read logs at once
 # The table of harnesses: the width of the harness's name (with its indent), then each column's name and width. The
 # shares are of the harness's cost and add up to 100%: "rest" is the user prompts and the other parts.
@@ -34,6 +35,11 @@ TABLE_NAME = 13  # "  Claude Code"
 TABLE = (("sessions", 9), ("cost", 11), ("prefix", 8), ("context", 9), ("output", 8), ("rest", 6))  # 64 columns, as
 # the table of parts: two spaces at least between the heads, so that they read as columns and not as a phrase
 SHARES = ("prefix", "context", "output")  # the groups with a column of their own
+# The squads of subagents, on a terminal: a row per session, with ships that add up to the subagents it started, as
+# coins do: an invader is 1 subagent, and a larger ship 10, 100 or 1,000. Each ship: its upper and lower halves.
+SHIPS = (("▟█▙", "▘ ▝"), ("▟███▙", "▘▝ ▘▝"), ("▟█▀█▀█▙", "▜▙▄█▄▟▛"), ("▟██▛▀▜██▙", "▀▜█▄▄▄█▛▀"))
+SQUAD_WIDTH = 100  # on a wide terminal the rows may grow this wide, to draw a large squad ship by ship
+SQUAD_ROWS = 5  # at most this many rows, the last one for the sessions left when there are more
 PARTS_SHOWN = PARTS + ("output",)  # the parts "Where the cost goes" shows (formatting.parts_table), in its order
 
 
@@ -204,7 +210,8 @@ def _sum(rs: list[dict]) -> dict:
         "tools_unknown": sum(1 for r in rs if r["tools"]["never_called"] is None),
         "partly_priced": sum(1 for r in rs if r["unpriced"]),
         "no_price": sorted({m for r in rs for m in r["unpriced"]}),
-        "subagents": _sum_subagents([r["subagents"] for r in rs]),
+        "subagents": {**_sum_subagents([r["subagents"] for r in rs]),
+                      "squads": [_squad(r) for r in rs if r["subagents"]["started"] > r["subagents"]["unpriced"]]},
         "sessions_list": [_row(r) for r in rs],
     }
 
@@ -217,6 +224,14 @@ def _sum_subagents(subs: list[dict]) -> dict:
             "unpriced": sum(sub["unpriced"] for sub in subs),
             "unpriced_models": sorted({m for sub in subs for m in sub["unpriced_models"]}),
             "by_type": _merge([sub["by_type"] for sub in subs])}
+
+
+def _squad(r: dict) -> dict:
+    """A session's subagents, as `_squads` draws them: how many have a price, their cost, and the session's folder and
+    first day."""
+    sub = r["subagents"]
+    return {"started": sub["started"] - sub["unpriced"], "cost": sub["cost"], "cwd": r["cwd"],
+            "day": min(r["days"], default="")}
 
 
 def _tools(rs: list[dict]) -> list[dict]:
@@ -301,6 +316,88 @@ def _subagents(s: dict) -> list[list[tuple[str, str]]]:
     return [[], [("Subagents:", "title"), (" " + " · ".join(items), "text")]] if items else []
 
 
+def _squads(s: dict, width: int, columns: int) -> list[list[tuple[str, str]]]:
+    """The subagents drawn for a terminal `columns` wide, under a table `width` columns wide: how many there are and
+    what they cost, then a row for each session that started some, the largest squad first: how many, ships that add
+    up to it (`_fleet`), their cost, and under it the session's folder and day. Rows grow past `width`, up to
+    SQUAD_WIDTH, when the terminal has the room and a squad needs it to be drawn exactly; the sessions past SQUAD_ROWS
+    share a row. With no subagent whose cost is known, the line of `_subagents` says it."""
+    sub = s["subagents"]
+    if not (sub.get("squads") and sub["cost"] and s["total"]):
+        return _subagents(s)
+    kinds = [(kind, row) for kind, row in sub["by_type"].items() if not row["calls"] or row["unpriced"] < row["calls"]]
+    started = sub["started"] - sub["unpriced"]
+    squads = sorted(sub["squads"], key=lambda squad: (-squad["started"], -squad["cost"]))
+    shown = squads if len(squads) <= SQUAD_ROWS else squads[:SQUAD_ROWS - 1]
+    counts = max(len(f"{started:,}"), 2)  # the width of the column of counts
+    around = counts + 4 + 2 + COST + SHARE  # what a row holds besides its ships
+    # As wide as the terminal lets them be, the widest of the fleets says how wide the rows need to be.
+    fleets = [_fleet(squad["started"], max(width, min(columns, SQUAD_WIDTH)) - around) for squad in shown]
+    width = max(width, max(len(body) for body, _, _ in fleets) + around)
+    room = width - COST - SHARE
+
+    def numbers(cost: float) -> tuple[str, str]:
+        return f"{dollars(cost):>{COST}}{percent(cost / s['total']):>{SHARE}}", "text"
+
+    title = f"{plural(started, 'subagent')}"
+    where = f" in {sub['sessions']:,} of {plural(s['sessions'], 'session')}"
+    rows = [[], [(title, "title"), (f"{where:<{room - len(title)}}", "text"), numbers(sub["cost"])]]
+    used = set()
+    for k, (squad, (body, feet, ranks)) in enumerate(zip(shown, fleets)):
+        used |= ranks
+        rows.append([("  ", ""), (f"{squad['started']:>{counts},}", "headline"), ("  ", ""), (body, f"squad{k}"),
+                     (" " * (room - counts - 4 - len(body)), ""), numbers(squad["cost"])])
+        left = width - counts - 4 - len(feet)
+        label = _folder_and_day(squad, left - 2, s["last"][:4])
+        rows.append([(" " * (counts + 4), ""), (feet, f"squad{k}"), (f"{label:>{left}}", "muted")])
+    if len(shown) < len(squads):
+        rest = squads[len(shown):]
+        rows.append([("  ", ""), (f"{sum(squad['started'] for squad in rest):>{counts},}", "headline"),
+                     (f"{f'  in {len(rest):,} more sessions':<{room - counts - 2}}", "text"),
+                     numbers(sum(squad["cost"] for squad in rest))])
+    worth = " · ".join(f"{SHIPS[rank][0]} = {10 ** rank:,}" for rank in sorted(used))
+    rows.append([(f"  1 row = 1 session · {worth} subagent{'' if used == {0} else 's'}", "muted")])
+    types = [f"{row['started']:,.0f} {shorten(kind, 20)}" for kind, row in kinds]
+    rows.append([("  Types: " + listing(types, 4), "muted")])
+    if sub["unpriced"]:
+        models = f" ({listing(sub['unpriced_models'], 4)})" if sub["unpriced_models"] else ""
+        rows.append([(f"  {sub['unpriced']:,} more{models}: no price", "muted")])
+    return rows
+
+
+def _fleet(count: int, room: int) -> tuple[str, str, set[int]]:
+    """Ships that add up to `count` subagents, in `room` columns: their upper halves, their lower halves, and the
+    ranks used (0 for the invader, worth 1; then 10, 100, 1,000). As few ships as coins would take, the largest
+    first: each one drawn if that fits, else four or more of a rank as one ship and how many ("×8"). Only if that
+    does not fit either is `count` rounded, to what the smallest ship left is worth."""  # (in a row of `_squads`, to 3 digits at least)
+    top, exact = len(SHIPS) - 1, None
+    for least in range(top + 1):
+        left = max(1, (2 * count + 10 ** least) // (2 * 10 ** least)) * 10 ** least  # the nearest it can say
+        ranks = []
+        for rank in range(top, least - 1, -1):
+            many, left = divmod(left, 10 ** rank)
+            if many:
+                ranks.append((rank, many))
+        for times in (False, True):
+            if not times and sum(many for _, many in ranks) > room:  # (far too many to draw each)
+                continue
+            upper, lower = (" ".join(half) for half in zip(*(_ships(rank, many, times) for rank, many in ranks)))
+            fleet = upper, lower.rstrip(), {rank for rank, _ in ranks}
+            if len(upper) <= room:
+                return fleet
+            exact = exact or (fleet if times else None)
+    return exact  # no room for any: the count as it is
+
+
+def _ships(rank: int, many: int, times: bool) -> tuple[str, str]:
+    """`many` ships of a rank, as their upper and lower halves: each one drawn, or with `times`, four or more as one
+    ship and how many."""
+    upper, lower = SHIPS[rank]
+    if times and many > 3:
+        return f"{upper} ×{many:,}", lower + " " * len(f" ×{many:,}")
+    return " ".join([upper] * many), " ".join([lower] * many)
+
+
 def notes(summary: dict, failed: list[Path]) -> list[str]:
     """What the sums leave out, in as few lines as possible: one line for the models with no price (the sessions left
     out, and those whose calls to them count as $0), one for logs that could not be read. The README says how to add
@@ -332,12 +429,13 @@ MORE = "More detail: every session, cost by week, tools, subagents."
 
 
 def render(summary: dict, notes: list[str], dashboard: list[str] | None = None, theme: str | None = None,
-           body: bool = False) -> str:
+           body: bool = False, squads: int = 0) -> str:
     """The overview as text: the total, each harness's sessions and cost, where the cost goes (the session report's
     table, with a bar for each group of parts), what subagents spent and what the sums leave out; then the lines that
     say where to open the `dashboard` (serve.describe). In a theme's colors, as the session report (report.render);
     with no theme, plain text whose bars are the same characters. A line of the dashboard's is never wrapped: a link
-    or a path cut in two could not be clicked or copied."""
+    or a path cut in two could not be clicked or copied. With `squads`, the width of a terminal in color, the
+    subagents are drawn for it (`_squads`) rather than said in a line."""
     a = summary["all"]
     notes = [printable(note) for note in notes]  # they name models from the logs
     if not a["sessions"]:
@@ -349,7 +447,12 @@ def render(summary: dict, notes: list[str], dashboard: list[str] | None = None, 
             [(f"{dollars(a['total'])} at API prices · {plural(a['calls'], 'model call')}", "headline")], []]
     rows += _harness_table(summary["harnesses"])
     # Where the cost goes, with a bar for each group; in color, the bar of the whole cost above it
-    rows += [[]] + (parts_table(parts(a), a["total"], split=bool(theme)) if a["total"] else []) + _subagents(a)
+    table = parts_table(parts(a), a["total"], split=bool(theme)) if a["total"] else []
+    drawn = _squads(a, sum(len(text) for text, _ in table[-1]), squads) if squads and theme and table else []
+    rows += [[]] + table
+    # A row of ships (several pieces) can be wider than the rest on a wide terminal: it is never wrapped.
+    whole = {len(rows) + i for i, row in enumerate(drawn) if len(row) > 1}
+    rows += drawn or _subagents(a)
     if notes:
         rows += [[]] + [[(note, "muted")] for note in notes]
     rows = [[(printable(text), role) for text, role in row] for row in rows]  # models' names from the logs too
@@ -358,7 +461,22 @@ def render(summary: dict, notes: list[str], dashboard: list[str] | None = None, 
     if dashboard:
         rows += [[], [("Dashboard", "title")], [("  ", ""), (MORE, "text")]] + _where(dashboard)
     styles = terminal_styles(PALETTES[theme], body) if theme else None
-    return "\n".join(_line(row, i < first_unwrapped, styles) for i, row in enumerate(rows))
+    if theme:
+        styles.update({f"squad{k}": (foreground(color), END) for k, color in enumerate(SQUADS[theme])})
+    return "\n".join(_line(row, i < first_unwrapped and i not in whole, styles) for i, row in enumerate(rows))
+
+
+def _folder_and_day(squad: dict, room: int, year: str) -> str:
+    """Where and when a session ran, in `room` columns: "harnesstax · Dec 3", the folder's name cut if it is too long,
+    the day with its year unless it is `year`; only one of them if the log does not say the other."""
+    day = ""
+    if squad["day"]:
+        d = date.fromisoformat(squad["day"])
+        day = f"{d:%b} {d.day}" + (f", {d.year}" if f"{d.year}" != year else "")
+    folder = printable(re.split(r"[/\\]", squad["cwd"].rstrip("/\\"))[-1])
+    if folder:
+        folder = shorten(folder, room - (len(day) + len(" · ") if day else 0))
+    return " · ".join(filter(None, [folder, day]))
 
 
 def _harness_table(harnesses: dict[str, dict]) -> list[list[tuple[str, str]]]:

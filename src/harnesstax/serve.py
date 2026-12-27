@@ -29,9 +29,11 @@ import json
 import os
 import re
 import shlex
+import signal
 import socket
 import struct
 import sys
+import threading
 import time
 import urllib.parse
 from contextlib import contextmanager
@@ -84,7 +86,7 @@ def link(start: Callable[[], None]) -> Link | None:
 
 
 def describe(file: Path, url: str | None, was: int | None = None, again: str = "harnesstax all",
-             remote: str = "") -> list[str]:
+             remote: str = "", foreground: bool = False) -> list[str]:
     """Where to open the dashboard, for the end of the overview, which prints these lines whole: its link, if any
     (with the port the last link had, when it changed, and `again`, the command that brings a stopped link back),
     and its file. On a computer reached over SSH, the command that brings the link to your own computer. When the
@@ -97,7 +99,10 @@ def describe(file: Path, url: str | None, was: int | None = None, again: str = "
         lines.append(f"Link: {url}")  # the link alone on its line, so that it can be clicked and copied
         if was:
             lines.append(f"The port changed: the last link used {was}.")
-        lines.append(f"It stops an hour after the last visit; {again} brings it back.")
+        if foreground:
+            lines.append("Press Ctrl+C to stop.")
+        else:
+            lines.append(f"It stops an hour after the last visit; {again} brings it back.")
     lines.append(f"File: {file}")
     if url and os.environ.get("SSH_CONNECTION"):
         lines += _tunnel(urllib.parse.urlsplit(url).port)
@@ -145,11 +150,40 @@ def run(idle: float = IDLE) -> int:
     return 0
 
 
-def _bind(ports: list) -> _Server | None:
+def open_server(port: int | None = None, file: Path | None = None) -> _Server:
+    """Bind a foreground dashboard server on `port` (strictly, when given) or on PORT then any free port."""
+    ports = [port] if port is not None else [PORT, 0]
+    server = _bind(ports, file=file)
+    if server is None:
+        if port is not None:
+            raise OSError(f"port {port} is already in use")
+        raise OSError("could not bind a local port for the dashboard server")
+    return server
+
+
+def serve_forever(server: _Server) -> None:
+    """Serve the dashboard in the foreground until Ctrl+C (SIGINT) or SIGTERM, then close the socket."""
+    prev_sigterm = None
+    in_main = threading.current_thread() is threading.main_thread()
+    if in_main and hasattr(signal, "SIGTERM"):
+        def _stop(_signum, _frame):
+            raise KeyboardInterrupt
+        prev_sigterm = signal.signal(signal.SIGTERM, _stop)
+    try:
+        server.serve_forever(poll_interval=0.2)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+        if prev_sigterm is not None:
+            signal.signal(signal.SIGTERM, prev_sigterm)
+
+
+def _bind(ports: list, file: Path | None = None) -> _Server | None:
     """A server on the first of `ports` that is free; None when none is."""
     for port in dict.fromkeys(p for p in ports if isinstance(p, int)):  # each port once, in order; None is no port
         try:
-            return _Server(("127.0.0.1", port), _Page)
+            return _Server(("127.0.0.1", port), _Page, file=file)
         except OSError:
             continue
     return None
@@ -186,10 +220,11 @@ class _Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = sys.platform != "win32"  # Windows would let a second server take the same port
 
-    def __init__(self, *args) -> None:
+    def __init__(self, *args, file: Path | None = None) -> None:
         super().__init__(*args)
         self.visited = time.monotonic()
         self.owner = _owner(self.server_address)  # the user whose connections alone it answers; None: anyone's
+        self.file = file
 
 
 def _html(*paragraphs: str) -> bytes:
@@ -246,7 +281,7 @@ class _Page(http.server.BaseHTTPRequestHandler):
             self._send(302, b"", body, location="/")
         else:
             try:
-                data = page().read_bytes()
+                data = (self.server.file or page()).read_bytes()
             except OSError:
                 self._send(404, GONE, body)
                 return
