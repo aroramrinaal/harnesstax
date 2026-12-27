@@ -140,7 +140,7 @@ class Agent:
 class Session:
     """A session as an adapter reads it: every agent's model calls in the order they were made."""
 
-    harness: str  # "Claude Code", "Codex" or "Pi"
+    harness: str  # its name, as in logs.TITLES
     path: str
     id: str
     calls: list[Call]

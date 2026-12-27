@@ -26,8 +26,8 @@ from .formatting import (COST, END, PALETTES, SHARE, SQUADS, dollars, foreground
 from .report import calls
 from .session import GROUP_LABELS, LABELS, PARTS, group
 
-CACHE_VERSION = 8  # raise it when the report's data changes, so that cached reports are made again (8: MCA adapter)
-HARNESS_ORDER = ("Claude Code", "Codex", "Pi", "MCA")
+CACHE_VERSION = 9  # raise it when the report's data changes, so that cached reports are made again (9: Antigravity adapter)
+HARNESS_ORDER = ("Claude Code", "Codex", "Pi", "MCA", "Antigravity")
 WORKERS = 8  # at most this many processes read logs at once
 # The table of harnesses: the width of the harness's name (with its indent), then each column's name and width. The
 # shares are of the harness's cost and add up to 100%: "rest" is the user prompts and the other parts.

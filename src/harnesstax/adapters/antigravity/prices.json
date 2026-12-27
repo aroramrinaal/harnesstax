@@ -1,0 +1,25 @@
+{
+  "about": "Dollars per million tokens, standard tier. A model's later prices start on the day 'from'. cache_write is the input price where it is not given. Override or add models in ~/.harnesstax/prices.json.",
+  "source": "https://aistudio.google.com/docs/pricing, read 2026-12-28",
+  "models": {
+    "gemini-4-carbon": [
+      {"input": 4, "cache_read": 0.2, "output": 20},
+      {"from": "2027-01-12", "input": 4, "cache_read": 0.2, "cache_write": 5, "output": 20}
+    ],
+    "gemini-4-neon": [
+      {"input": 3, "cache_read": 0.15, "output": 15},
+      {"from": "2027-01-12", "input": 3, "cache_read": 0.15, "cache_write": 3.75, "output": 15}
+    ],
+    "gemini-4-hydrogen": [
+      {"input": 1.5, "cache_read": 0.075, "output": 7.5},
+      {"from": "2027-01-12", "input": 1.5, "cache_read": 0.075, "cache_write": 1.875, "output": 7.5}
+    ],
+    "gemini-helium": [
+      {"input": 1.5, "cache_read": 0.075, "output": 7.5}
+    ],
+    "gemini-3.8-flash": [
+      {"input": 0.75, "cache_read": 0.075, "output": 3.75},
+      {"from": "2027-01-01", "input": 1.5, "cache_read": 0.15, "output": 7.5}
+    ]
+  }
+}

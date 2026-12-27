@@ -219,6 +219,7 @@ export const HARNESS_COLORS: Record<string, string> = {
   "Claude Code": "#d97757",
   Codex: "#7a9dff",
   MCA: "#4fd1a5",
+  Antigravity: "#e6c15a",
   Pi: "#a493ff",
 };
 

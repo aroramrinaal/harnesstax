@@ -8,3 +8,4 @@ import pytest
 def _own_home(tmp_path, monkeypatch):
     monkeypatch.setenv("HARNESSTAX_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("MCA_DATA_DIR", str(tmp_path / "mca"))
+    monkeypatch.setenv("ANTIGRAVITY_DATA_DIR", str(tmp_path / "antigravity"))
