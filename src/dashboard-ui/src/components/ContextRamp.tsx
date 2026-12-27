@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { dollars, shortNumber } from "../format";
 import type { SessionReportData } from "../types";
 
@@ -13,13 +13,26 @@ interface ContextRampProps {
  */
 export function ContextRamp({ growth, title = "Context growth" }: ContextRampProps) {
   const gradId = useId();
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [W, setW] = useState(440);
+
+  // Drawn at the card's own width, so that the labels keep one size in every layout.
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const measure = () => setW(Math.max(240, Math.round(svg.getBoundingClientRect().width)));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, []);
+
   const first = Math.max(1, growth.first_input);
   const last = Math.max(1, growth.last_input);
   const peak = Math.max(first, last, growth.max_input);
   const ratio = last / first;
   const hasPeak = peak > last * 1.05;
 
-  const W = 440;
   const H = 132;
   const padX = 16;
   const padT = 22;
@@ -54,7 +67,9 @@ export function ContextRamp({ growth, title = "Context growth" }: ContextRampPro
       </div>
 
       <svg
+        ref={svgRef}
         className="ramp-svg"
+        height={H}
         viewBox={`0 0 ${W} ${H}`}
         role="img"
         aria-label={`Context grew ${ratio.toFixed(1)}x from ${shortNumber(first)} to ${shortNumber(last)} tokens`}
@@ -92,11 +107,6 @@ export function ContextRamp({ growth, title = "Context growth" }: ContextRampPro
         <text className="plot-tick" x={xStart} y={H - 6} textAnchor="start">
           call 1 ({shortNumber(first)})
         </text>
-        {hasPeak && (
-          <text className="plot-tick" x={xPeak} y={H - 6} textAnchor="middle">
-            peak {shortNumber(peak)}
-          </text>
-        )}
         <text className="plot-tick" x={xEnd} y={H - 6} textAnchor="end">
           call {growth.calls} ({shortNumber(last)})
         </text>
@@ -111,6 +121,12 @@ export function ContextRamp({ growth, title = "Context growth" }: ContextRampPro
           <i className="sw context" aria-hidden="true" />
           Context <b>{dollars(growth.context_cost)}</b>
         </span>
+        {hasPeak && (
+          <span>
+            <i className="dot-peak" aria-hidden="true" />
+            Peak <b>{shortNumber(peak)}</b>
+          </span>
+        )}
         <span className="muted">
           {growth.crossover_call ? `overtook at #${growth.crossover_call}` : "prefix led"}
         </span>

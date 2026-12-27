@@ -212,8 +212,8 @@ export function SingleSessionView({ report: initialReport, made: initialMade, li
             <span className="dot-brand" style={{ background: hColor }} aria-hidden="true" />
             <span>{report.harness}</span>
           </span>
-          <span className="single-tag mono-dim">{shortId(report.session)}</span>
-          {report.started && <span className="hero-range">{fullDate(report.started)}</span>}
+          <span className="single-tag">{shortId(report.session)}</span>
+          {report.started && <span className="single-tag dim">{fullDate(report.started)}</span>}
           {live && (
             <button
               type="button"
@@ -236,37 +236,39 @@ export function SingleSessionView({ report: initialReport, made: initialMade, li
         <section id="overview" aria-labelledby="hero-total">
           <div className={`autopsy-hero${report.growth ? "" : " solo"}`}>
             <div className="autopsy-lead">
-              <h2 id="hero-total" className="hero-total">
-                {report.unit === "$" ? heroDollars(total) : `${shortNumber(total)} tok`}
-              </h2>
+              <div className="hero-figure">
+                <h2 id="hero-total" className="hero-total">
+                  {report.unit === "$" ? heroDollars(total) : `${shortNumber(total)} tok`}
+                </h2>
 
-              <div className="hero-meta">
-                <span className="hero-stat">
-                  <strong>{totalCalls.toLocaleString("en-US")}</strong>
-                  <span>{totalCalls === 1 ? "call" : "calls"}</span>
-                </span>
-                <span className="hero-stat">
-                  <strong>
-                    {calledToolCount}
-                    {report.tools.count != null ? `/${report.tools.count}` : ""}
-                  </strong>
-                  <span>tools</span>
-                </span>
-                {report.subagents.started > 0 && (
+                <div className="hero-meta">
                   <span className="hero-stat">
-                    <strong>{report.subagents.started.toLocaleString("en-US")}</strong>
-                    <span>{report.subagents.started === 1 ? "subagent" : "subagents"}</span>
+                    <strong>{totalCalls.toLocaleString("en-US")}</strong>
+                    <span>{totalCalls === 1 ? "call" : "calls"}</span>
                   </span>
-                )}
-                {report.compactions > 0 && (
                   <span className="hero-stat">
-                    <strong>{report.compactions.toLocaleString("en-US")}</strong>
-                    <span>{report.compactions === 1 ? "compaction" : "compactions"}</span>
+                    <strong>
+                      {calledToolCount}
+                      {report.tools.count != null ? `/${report.tools.count}` : ""}
+                    </strong>
+                    <span>tools</span>
                   </span>
-                )}
+                  {report.subagents.started > 0 && (
+                    <span className="hero-stat">
+                      <strong>{report.subagents.started.toLocaleString("en-US")}</strong>
+                      <span>{report.subagents.started === 1 ? "subagent" : "subagents"}</span>
+                    </span>
+                  )}
+                  {report.compactions > 0 && (
+                    <span className="hero-stat">
+                      <strong>{report.compactions.toLocaleString("en-US")}</strong>
+                      <span>{report.compactions === 1 ? "compaction" : "compactions"}</span>
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {(report.cwd || report.models.length > 0) && (
+              {(report.cwd || report.models.length > 0 || roleParts.length > 1) && (
                 <div className="session-identity">
                   {report.cwd && (
                     <span className="session-cwd" title={report.cwd}>
@@ -280,14 +282,13 @@ export function SingleSessionView({ report: initialReport, made: initialMade, li
                       ))}
                     </div>
                   )}
-                </div>
-              )}
-
-              {roleParts.length > 1 && (
-                <div className="role-pills">
-                  {roleParts.map((rp) => (
-                    <span key={rp} className="part-tag">{rp}</span>
-                  ))}
+                  {roleParts.length > 1 && (
+                    <div className="role-pills">
+                      {roleParts.map((rp) => (
+                        <span key={rp} className="part-tag">{rp}</span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -670,7 +671,7 @@ export function SingleSessionView({ report: initialReport, made: initialMade, li
                               {run.description || shortId(run.id)}
                             </span>
                           </span>
-                          <span className="mono-dim trunc" title={run.models.join(", ")}>
+                          <span className="mono-dim truncate" title={run.models.join(", ")}>
                             {run.models.length > 0 ? run.models.join(", ") : "—"}
                           </span>
                           <span className="s-split" aria-hidden="true">

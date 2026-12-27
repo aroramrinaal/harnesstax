@@ -127,7 +127,7 @@ export function HeroOverview({
             >
               <span className="sig-top">
                 <span className={unusedCost > 0 ? "sw waste" : "sw user"} aria-hidden="true" />
-                <span className="sig-label">{unusedCost > 0 ? "Unused tools" : "User prompts"}</span>
+                <span className="sig-label">{unusedCost > 0 ? "Unused" : "User"}</span>
                 <span className="sig-money">{dollars(unusedCost > 0 ? unusedCost : (sum.groups.user ?? 0))}</span>
               </span>
               <span className={`sig-val ${unusedCost > 0 ? "waste-ink" : "user-ink"}`}>

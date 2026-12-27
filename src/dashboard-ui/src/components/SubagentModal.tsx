@@ -72,7 +72,16 @@ export function SubagentModal({
     >
       <div className="modal-sheet">
         <div className="modal-bar">
+          <div className="modal-id">
+            <span className="micro-tag">{run.type}</span>
+            <span className="mono-bright">{shortId(run.id)}</span>
+            {sessionTotal > 0 && !allUnpriced && <span>{percent(run.share)} of session</span>}
+          </div>
+
           <div className="modal-nav">
+            <span className="modal-count">
+              {index + 1} / {totalCount}
+            </span>
             <button
               type="button"
               className="icon-btn"
@@ -93,79 +102,88 @@ export function SubagentModal({
             >
               →
             </button>
-            <span className="modal-pos">
-              {index + 1} / {totalCount}
-            </span>
+            <button
+              type="button"
+              className="icon-btn close"
+              onClick={onClose}
+              aria-label="Close inspector"
+              title="Close (Esc)"
+            >
+              ✕
+            </button>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close inspector" title="Close (Esc)">
-            ×
-          </button>
         </div>
 
         <div className="modal-body">
-          <header className="modal-head">
-            <div className="modal-kicker">
-              <span className="micro-tag">{run.type}</span>
-              <span className="mono-dim">{shortId(run.id)}</span>
-              {sessionTotal > 0 && !allUnpriced && (
-                <span className="mono-dim">{percent(run.share)} of session</span>
+          <div className="modal-hero">
+            <h3 id="modal-subagent-title" className="modal-total">
+              {allUnpriced ? "no price" : unit === "$" ? heroDollars(run.cost) : `${run.cost.toLocaleString("en-US")} tok`}
+            </h3>
+            <div className="hero-meta">
+              <span className="hero-stat">
+                <strong>{run.calls.toLocaleString("en-US")}</strong>
+                <span>{run.calls === 1 ? "call" : "calls"}</span>
+              </span>
+              {run.tool_calls > 0 && (
+                <span className="hero-stat">
+                  <strong>{run.tool_calls.toLocaleString("en-US")}</strong>
+                  <span>{run.tool_calls === 1 ? "tool call" : "tool calls"}</span>
+                </span>
               )}
             </div>
-
-            <div className="modal-headline">
-              <h2 id="modal-subagent-title" className="modal-total">
-                {allUnpriced ? "no price" : unit === "$" ? heroDollars(run.cost) : `${run.cost.toLocaleString("en-US")} tok`}
-              </h2>
-              <span className="modal-meta stat-strip">
-                <span>{plural(run.calls, "call")}</span>
-                {run.tool_calls > 0 && <span>{plural(run.tool_calls, "tool call")}</span>}
-              </span>
+            <div className="modal-meta">
+              {run.description && <span className="modal-path">{run.description}</span>}
+              {run.models.length > 0 && (
+                <div className="model-tags">
+                  {run.models.map((m) => (
+                    <span key={m} className="tag-mono">{m}</span>
+                  ))}
+                </div>
+              )}
             </div>
+          </div>
 
-            {run.description && <p className="modal-cwd">{run.description}</p>}
-
-            {run.models.length > 0 && (
-              <div className="model-tags">
-                {run.models.map((m) => (
-                  <span key={m} className="tag-mono">{m}</span>
-                ))}
+          {run.cost > 0 && (
+            <div className="modal-band-wrap" onPointerLeave={() => setActiveGroup(null)}>
+              <div className={`modal-band${activeGroup ? " dim" : ""}`}>
+                {GROUPS.map((g) => {
+                  const v = run.groups[g.key] ?? 0;
+                  if (v <= 0) return null;
+                  const share = v / run.cost;
+                  return (
+                    <div
+                      key={g.key}
+                      className={`mseg ${g.key}${activeGroup === g.key ? " on" : ""}`}
+                      style={{ flexGrow: share * 100, flexBasis: 0 }}
+                      onPointerEnter={() => setActiveGroup(g.key)}
+                    >
+                      {share >= 0.1 ? percent(share) : ""}
+                    </div>
+                  );
+                })}
               </div>
-            )}
-
-            {run.cost > 0 && (
-              <div className="modal-split-wrap">
-                <div className="s-split modal-split" onMouseLeave={() => setActiveGroup(null)}>
-                  {GROUPS.map((g) => {
-                    const v = run.groups[g.key] ?? 0;
-                    if (v <= 0) return null;
-                    return (
-                      <i
-                        key={g.key}
-                        className={g.key}
-                        style={{ flexGrow: (v / run.cost) * 100, flexBasis: 0 }}
-                        onMouseEnter={() => setActiveGroup(g.key)}
-                      />
-                    );
-                  })}
-                </div>
-                <div className="modal-split-readout">
-                  {activeSeg ? (
-                    <span>
-                      <i className={`sw ${activeSeg.key}`} />
-                      <b>{activeSeg.label}</b> {dollars(run.groups[activeSeg.key] ?? 0)} ({percent((run.groups[activeSeg.key] ?? 0) / run.cost)})
-                    </span>
-                  ) : (
-                    GROUPS.filter((g) => (run.groups[g.key] ?? 0) > 0).map((g) => (
-                      <span key={g.key}>
+              <div className="readout compact">
+                {activeSeg ? (
+                  <span className="readout-item">
+                    <i className={`sw ${activeSeg.key}`} />
+                    <strong>{activeSeg.label}</strong>
+                    <b>{dollars(run.groups[activeSeg.key] ?? 0)}</b>
+                    <span className="muted">({percent((run.groups[activeSeg.key] ?? 0) / run.cost)})</span>
+                  </span>
+                ) : (
+                  <span className="readout-key">
+                    {GROUPS.filter((g) => (run.groups[g.key] ?? 0) > 0).map((g) => (
+                      <span key={g.key} className="readout-item">
                         <i className={`sw ${g.key}`} />
-                        {g.shortLabel} {percent((run.groups[g.key] ?? 0) / run.cost)}
+                        <span>{g.shortLabel}</span>
+                        <b>{percent((run.groups[g.key] ?? 0) / run.cost)}</b>
                       </span>
-                    ))
-                  )}
-                </div>
+                    ))}
+                  </span>
+                )}
               </div>
-            )}
-          </header>
+            </div>
+          )}
 
           {run.growth && (
             <div className="modal-block">
@@ -175,7 +193,7 @@ export function SubagentModal({
 
           {run.cost > 0 && (
             <div className="modal-block">
-              <h3 className="modal-sec-title">Where this subagent spent</h3>
+              <h4 className="modal-h4">Where this subagent spent</h4>
               <CostBreakdown
                 total={run.cost}
                 parts={partsMap}
@@ -190,14 +208,14 @@ export function SubagentModal({
 
           {run.top_tools.length > 0 && (
             <div className="modal-block">
-              <h3 className="modal-sec-title">
+              <h4 className="modal-h4">
                 Tools called
                 <span className="sec-sub">{plural(run.tool_calls, "call")}</span>
-              </h3>
-              <ol className="tk-rows">
+              </h4>
+              <div className="mini-list">
                 {run.top_tools.map((t) => (
-                  <li key={t.name} className="mrow modal-tool-row">
-                    <span className="tool-name">{toolLabel(t.name)}</span>
+                  <div key={t.name} className="mini-row tool-mini-row">
+                    <span className="mono-main truncate" title={t.name}>{toolLabel(t.name)}</span>
                     <span className="bar-track" aria-hidden="true">
                       {t.cost > 0 && (
                         <span
@@ -206,11 +224,11 @@ export function SubagentModal({
                         />
                       )}
                     </span>
-                    <span className="mono-dim right">{t.calls.toLocaleString("en-US")}</span>
+                    <span className="mono-dim right">{t.calls.toLocaleString("en-US")}×</span>
                     <span className="mono-strong right">{t.cost > 0 ? dollars(t.cost) : "—"}</span>
-                  </li>
+                  </div>
                 ))}
-              </ol>
+              </div>
             </div>
           )}
         </div>
