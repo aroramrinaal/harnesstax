@@ -13,7 +13,23 @@ harnesstax path/to/session.jsonl --json  # one session's report, as JSON
 harnesstax last                          # the last saved report, such as the one at exit
 harnesstax statusline                    # one line for Claude Code's status line
 harnesstax help [COMMAND]                # what each command does
+
+harnesstax report SESSION --open           # a single-session page, in a browser
+harnesstax report SESSION --open --live    # re-read the log on refresh, while the session runs
+harnesstax report SESSION --open --port 0  # let the OS pick a free port
+harnesstax report SESSION --out FILE       # write the page to FILE, with no link to it
+harnesstax report SESSION --no-link        # only write the page (~/.harnesstax/session.html)
+
+harnesstax all --open                      # the dashboard, in a browser
+harnesstax all --port PORT                 # serve the dashboard on PORT, in the foreground until Ctrl+C
+harnesstax all --background                # serve the dashboard in the background, for an hour
+harnesstax all --out FILE                  # write the dashboard to FILE, with no link to it
+harnesstax all --no-link                   # only write the dashboard's file
 ```
+
+`--port` defaults to 4829, or any free port; `--port 0` picks a free one. On `all`, `--port` cannot be combined
+with `--background`, and `--out` leaves out the link unless `--port` is given. `--harness` limits either command
+to one agent, and `--save` keeps a copy of a report in `~/.harnesstax/reports`.
 
 ## The dashboard
 
@@ -42,6 +58,13 @@ At the end, `harnesstax all` gives two ways to open the dashboard: a link (`http
 - On a host you reach over SSH, it also prints the command to run on your own computer first, such as
   `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:4829:127.0.0.1:4829 you@host`.
 - `--no-link` leaves the link out, and `--out FILE` writes the dashboard to that file, with no link.
+
+### One session's page
+
+`harnesstax report SESSION --open` serves one session on its own page instead of the dashboard, at a link like
+the one above. Add `--live` to re-read the session log each time you refresh (the page's Refresh button or `R`),
+for a session your agent is still writing to. `--port PORT` picks the port, `--out FILE` writes the page to that
+file, and `--no-link` writes the page alone, at `~/.harnesstax/session.html` by default.
 
 ## In your agent
 

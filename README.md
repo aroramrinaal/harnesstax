@@ -103,6 +103,17 @@ python3 -m pytest -q                        # run the tests
 PYTHONPATH=src python3 -m harnesstax all    # run from a clone
 ```
 
+The dashboard UI is a React + TypeScript app in [`src/dashboard-ui/`](src/dashboard-ui/). Its output,
+`src/harnesstax/dashboard_assets/bundle.js` and `bundle.css`, is checked in, so after editing anything under
+`src/dashboard-ui/`, rebuild before committing:
+
+```bash
+cd src/dashboard-ui
+npm install
+npm run build      # node build.mjs: writes src/harnesstax/dashboard_assets/bundle.{js,css}
+npm run typecheck  # tsc --noEmit
+```
+
 ## Citation
 
 If you use HarnessTax, please cite our [paper](https://arxiv.org/abs/2612.05657):
