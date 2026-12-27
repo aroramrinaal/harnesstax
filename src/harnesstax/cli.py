@@ -27,7 +27,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable, Iterator
 
-from . import dashboard, overview, prices, serve
+from . import dashboard, overview, prices, serve, sessionui
 from .adapters import claude_code, codex
 from .formatting import PALETTES, WIDTH, plural, terminal_styles
 from .logs import HARNESSES, TITLES, detect, everywhere, find_id, latest, report, written_by
@@ -155,6 +155,7 @@ def _report_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", type=Path, metavar="FILE", help="write the single-session web UI HTML to FILE")
     p.add_argument("--no-link", action="store_true", help="with --out/--open: only write the HTML file, no server")
     p.add_argument("--live", action="store_true", help="with --open: re-read the session log on refresh and serve /api/report")
+    p.add_argument("--stop", action="store_true", help="stop the live web UI that shows this session, if one runs")
     p.add_argument("--tty", action="store_true", help=argparse.SUPPRESS)  # print to the terminal (used after /exit)
     p.add_argument("--after", type=int, help=argparse.SUPPRESS)  # with --tty: print once this process has exited
     return p
@@ -171,6 +172,10 @@ def _report_command(argv: list[str]) -> int:
         except OSError:
             raise Problem("the folder you are in no longer exists: give --out a full path.") from None
     path = _session_path(args)
+    if args.stop:
+        was = sessionui.stop(path)
+        print(f"Stopped the live web UI at {was['url']}" if was else "No live web UI shows this session.", flush=True)
+        return 0
     result = report(path, args.harness)
     if not calls(result):
         if args.tty:
@@ -179,7 +184,9 @@ def _report_command(argv: list[str]) -> int:
     if args.save:
         save(result)
     if args.json:
-        text = json.dumps({**result, "summary": summary(result)}, indent=1, default=str)
+        # "web_ui": the live web UI already showing this session (sessionui.py), or null.
+        text = json.dumps({**result, "summary": summary(result), "web_ui": sessionui.find(path)}, indent=1,
+                          default=str)
     else:
         text = render(result, theme=_printed_theme(result["harness"] == "Claude Code"))
     if args.tty:
@@ -230,7 +237,13 @@ def _report_command(argv: list[str]) -> int:
         where = "the link above in your own browser" if url else "the file above in a browser"
         print(f"No browser could start on this host. Open {where}.", flush=True)
     if server is not None:
-        _serve_foreground(server)
+        if live and url:
+            sessionui.register(path, url)
+        try:
+            _serve_foreground(server)
+        finally:
+            if live:
+                sessionui.unregister(path)
     return 0
 
 

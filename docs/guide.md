@@ -20,6 +20,7 @@ harnesstax help [COMMAND]                # what each command does
 harnesstax report SESSION --open           # a single-session page, in a browser
 harnesstax report SESSION --open --live    # re-read the log on refresh, while the session runs
 harnesstax report SESSION --open --port 0  # let the OS pick a free port
+harnesstax report SESSION --stop           # stop the live page that shows this session
 harnesstax report SESSION --out FILE       # write the page to FILE, with no link to it
 harnesstax report SESSION --open --no-link # open the page from its file, with no server
 
@@ -71,6 +72,11 @@ At the end, `harnesstax all` gives two ways to open the dashboard: a link (`http
 the one above. Add `--live` to re-read the session log each time you refresh (the page's Refresh button or `R`),
 for a session your agent is still writing to. `--port PORT` picks the port, `--out FILE` writes the page to that
 file, and `--open --no-link` opens the page from its file, `~/.harnesstax/session.html` by default, with no server.
+
+While a `--live` page is up, HarnessTax keeps a note of it in `~/.harnesstax/live/`, one per session log. The
+session's `--json` report then carries it as `web_ui` (its `url` and `pid`; `null` when no page is up), so whatever
+shows the report, such as MCA's `/ht`, can point to the page instead of starting a second one. `--stop` ends that
+page from any terminal.
 
 ## In your agent
 

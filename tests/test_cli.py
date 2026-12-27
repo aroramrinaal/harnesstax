@@ -918,3 +918,49 @@ def test_single_session_live_mode_serves_fresh_html_and_api_report(computer, mon
     monkeypatch.setattr(cli, "_serve_foreground", capture_serve)
     assert cli.main([str(log), "--open", "--live", "--port", "0"]) == 0
     assert len(holder) == 1
+
+
+def test_a_live_web_ui_notes_itself_so_the_same_log_finds_it_and_stops_it(computer, monkeypatch, capsys):
+    import threading
+    from harnesstax import sessionui
+    from make_logs import pi_reply, pi_usage, write
+
+    log = write(computer / "pi-noted.jsonl", [
+        {"type": "session", "id": "pi-noted", "timestamp": "2026-01-01T00:00:00Z", "cwd": "/w"},
+        {"type": "message", "id": "e1", "parentId": None, "timestamp": "2026-01-01T00:00:00Z",
+         "message": {"role": "user", "content": "hi"}},
+        pi_reply("e2", "e1", "ok", pi_usage(1000)),
+    ])
+    assert sessionui.find(log) is None
+    assert cli.main([str(log), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["web_ui"] is None
+    seen = {}
+
+    def serve(server):
+        t = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        t.start()
+        try:
+            # While it serves, anyone asking about the same log is told where the page is.
+            seen["found"] = sessionui.find(log)
+            capsys.readouterr()
+            assert cli.main([str(log), "--json"]) == 0
+            seen["json"] = json.loads(capsys.readouterr().out)["web_ui"]
+            seen["other"] = sessionui.find(computer / "another.jsonl")
+        finally:
+            server.shutdown()
+            server.server_close()
+            t.join(timeout=2)
+
+    monkeypatch.setattr(cli, "_open", lambda url: True)
+    monkeypatch.setattr(cli, "_serve_foreground", serve)
+    assert cli.main([str(log), "--open", "--live", "--port", "0"]) == 0
+    assert seen["found"]["pid"] == os.getpid() and seen["found"]["url"].startswith("http://127.0.0.1:")
+    assert seen["json"]["url"] == seen["found"]["url"]
+    assert seen["other"] is None
+    # Once it has stopped, its note is gone; and a note left by a server that was killed is cleared when read.
+    assert sessionui.find(log) is None
+    sessionui.register(log, "http://127.0.0.1:9/")
+    assert sessionui.find(log) is None and not list((prices.home() / "live").glob("*.json"))
+    capsys.readouterr()
+    assert cli.main([str(log), "--stop"]) == 0
+    assert "No live web UI shows this session." in capsys.readouterr().out

@@ -17,6 +17,7 @@ from datetime import date, datetime
 from .session import LABELS, PARTS, Session, group
 from .split import Split
 
+SERIES_POINTS = 240  # the most points of a growth chart (_series)
 REPEAT_MIN_TOKENS = 100  # a repeated tool call counts only if its output has at least this many tokens
 
 
@@ -243,7 +244,25 @@ def _growth_for(calls: list) -> dict | None:
         "first_input": calls[0][0].usage.input,
         "last_input": calls[-1][0].usage.input,
         "max_input": max(c.usage.input for c, _ in calls),
+        "series": _series(calls),
     }
+
+
+def _series(calls: list) -> dict:
+    """What each call sent, in tokens, for a chart of the input growing: its prefix, its accumulated context, and
+    the rest (the prompts, and what belongs to neither). At most SERIES_POINTS points: with more calls, each point
+    is the mean of `per` calls in a row."""
+    per = -(-len(calls) // SERIES_POINTS)
+    series: dict = {"per": per, "prefix": [], "context": [], "rest": []}
+    for start in range(0, len(calls), per):
+        chunk = calls[start:start + per]
+        prefix = sum(v for _, cost in chunk for p, v in cost.tokens.items() if group(p) == "prefix") / len(chunk)
+        context = sum(v for _, cost in chunk for p, v in cost.tokens.items() if group(p) == "context") / len(chunk)
+        sent = sum(c.usage.input for c, _ in chunk) / len(chunk)
+        series["prefix"].append(round(prefix))
+        series["context"].append(round(context))
+        series["rest"].append(max(0, round(sent - prefix - context)))
+    return series
 
 
 def _growth(session: Session, result: Split) -> dict | None:

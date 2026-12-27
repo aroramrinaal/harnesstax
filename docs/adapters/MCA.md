@@ -19,6 +19,13 @@ The transcript points to its blobs by hash. A copied folder works too, as long a
 MCA logs everything the report needs, so the adapter only reads files: no plug-in, and no change to MCA. It replays the
 transcript line by line to rebuild what each call sent (`replay.py`).
 
+## `/ht` inside MCA
+
+MCA's `/ht` screen runs `harnesstax report <session.jsonl> --harness mca --json` and draws the result itself. Two
+fields of that JSON are there for it: `growth.series`, what each call sent in tokens (prefix, accumulated context and
+the rest), for its chart; and `web_ui`, the live page already showing the session, if one is up. Its `o` key starts
+that page with `--open --live --port 0` and stops it again; a page it did not start itself it stops with `--stop`.
+
 ## Gotchas
 
 - MCA and Pi transcripts both open with a `session` line. MCA's has an `mca` field or an id that starts with `ses_`.

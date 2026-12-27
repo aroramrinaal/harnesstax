@@ -191,6 +191,24 @@ def test_context_growth_in_plain_words():
     assert "The last call sent 1,310 input tokens, 1.3x the first; the largest call sent 6,010." in text
 
 
+def test_context_growth_keeps_what_each_call_sent_for_a_chart():
+    prefix, answer = [Item("system", 3000)], Item("response", 30, "text")
+    output = Item("tool_output", 15_000, "Bash")
+    calls = [Call("main", "m", Usage(fresh=1000, output=10), prefix, 0, [Item("user", 30)], [answer]),
+             Call("main", "m", Usage(cache_read=1010, fresh=5000, output=10), prefix, 1, [answer, output]),
+             Call("main", "m", Usage(cache_read=1010, fresh=300, output=10), prefix, 2, [Item("user", 900)])]
+    series = analyzed(calls)["growth"]["series"]
+    assert series["per"] == 1 and [len(series[k]) for k in ("prefix", "context", "rest")] == [3, 3, 3]
+    # A point's three layers add up to what its call sent (to the rounding of each), and the context starts empty.
+    sent = [a + b + c for a, b, c in zip(series["prefix"], series["context"], series["rest"])]
+    assert all(abs(got - want) <= 2 for got, want in zip(sent, (1000, 6010, 1310)))
+    assert series["context"][0] == 0 and series["context"][1] > series["prefix"][1]
+    # Past SERIES_POINTS calls, a point is the mean of several calls in a row.
+    many = [Call("main", "m", Usage(fresh=1000 + i, output=1), prefix, i, [Item("user", 30)]) for i in range(500)]
+    long = analyzed(many)["growth"]["series"]
+    assert long["per"] == 3 and len(long["prefix"]) == 167
+
+
 def test_counts_take_their_plural_and_a_cut_example_says_so():
     """A subagent's tool call that repeats the main agent's: one call, named with the end of its path."""
     path = "/home/me/work/a-project-with-a-long-name/docs/notes/PROTOCOL_FOR_REVIEWS.md"
