@@ -51,6 +51,7 @@ include = ["harnesstax*"]  # not src/codex-plugin/: Codex's plug-in, which Codex
 
 [tool.setuptools.package-data]
 harnesstax = ["prices.json"]
+"harnesstax.adapters.mca" = ["prices.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "tests"]  # tests import their log builders from tests/make_logs.py

@@ -1,0 +1,117 @@
+{
+  "about": "Provider-aware API-equivalent USD per-million-token prices for MCA providers (override any model in ~/.harnesstax/prices.json). Providers with no cache-write premium omit cache_write and bill writes at input. Sarvam entries are in INR and converted using inr_per_usd.",
+  "inr_per_usd": 85.0,
+  "provider_specific": ["opencode", "opencode-go", "fireworks", "tinker", "sarvam"],
+  "providers": {
+    "opencode-go": {
+      "glm-5.3": {"input": 1.40, "cache_read": 0.26, "output": 4.40},
+      "glm-5.3-flash": {"input": 0.15, "cache_read": 0.03, "output": 0.50},
+      "glm-5.4": {"input": 1.40, "cache_read": 0.26, "output": 4.40},
+      "deepseek-v4.1-flash": {"input": 0.15, "cache_read": 0.003, "output": 0.60},
+      "kimi-k3.1-pro": {"input": 2.00, "cache_read": 0.20, "output": 10.00},
+      "kimi-k3.1-pro-fast": {"input": 4.00, "cache_read": 0.40, "output": 20.00},
+      "kimi-k3": {"input": 3.00, "cache_read": 0.30, "output": 15.00},
+      "minimax-m4": {"input": 0.80, "cache_read": 0.05, "output": 3.10},
+      "minimax-m3.1-flash": {"input": 0.15, "cache_read": 0.015, "output": 0.60},
+      "step-5": {"input": 1.00, "cache_read": 0.10, "output": 2.70},
+      "mimo-v2.6-flash": {"input": 0.14, "cache_read": 0.0028, "output": 0.28},
+      "mimo-v2.6-pro": {"input": 0.435, "cache_read": 0.003625, "output": 0.87},
+      "hy4-flash": {"input": 0.07, "cache_read": 0.003, "output": 0.281},
+      "gpt-6-luna": {
+        "input": 0.10, "cache_read": 0.01, "output": 0.50,
+        "long": {"above": 272000, "input": 0.20, "cache_read": 0.02, "output": 0.75}
+      },
+      "beam-contributor": {"input": 0.0, "cache_read": 0.0, "output": 0.0}
+    },
+    "opencode": {
+      "glm-5.3-flash": {"input": 0.15, "cache_read": 0.03, "output": 0.50},
+      "glm-5.3": {"input": 0.56, "cache_read": 0.104, "output": 1.76},
+      "deepseek-v4.1-flash": {"input": 0.12, "cache_read": 0.0024, "output": 0.48},
+      "kimi-k3.1-pro": {"input": 2.00, "cache_read": 0.20, "output": 10.00},
+      "gemini-4-neon": {"input": 3.00, "cache_read": 0.15, "output": 15.00},
+      "gemini-4-carbon": {"input": 4.00, "cache_read": 0.20, "output": 20.00}
+    },
+    "fireworks": {
+      "deepseek-v4p1-flash-1214": {"input": 0.15, "cache_read": 0.003, "output": 0.60},
+      "deepseek-v4p1-flash-1214:priority": {"input": 0.1875, "cache_read": 0.00375, "output": 0.75},
+      "deepseek-v4p1-flash-1214-ultrafast": {"input": 0.375, "cache_read": 0.0075, "output": 1.50},
+      "deepseek-v4p1-flash-1017": {"input": 0.15, "cache_read": 0.003, "output": 0.60},
+      "glm-5p3": {"input": 1.40, "cache_read": 0.26, "output": 4.40},
+      "kimi-k3p1-pro": {"input": 2.00, "cache_read": 0.20, "output": 10.00},
+      "minimax-m3p1-flash": {"input": 0.15, "cache_read": 0.015, "output": 0.60}
+    },
+    "deepseek": {
+      "deepseek-flash": {"input": 0.15, "cache_read": 0.003, "output": 0.60},
+      "deepseek-v4.1-flash-1214": {"input": 0.15, "cache_read": 0.003, "output": 0.60},
+      "deepseek-v4-pro": {"input": 0.66, "cache_read": 0.022, "output": 1.98}
+    },
+    "minimax": {
+      "minimax-m4": {"input": 0.80, "cache_read": 0.05, "output": 3.10},
+      "minimax-m3.1-flash": {"input": 0.15, "cache_read": 0.015, "output": 0.60},
+      "minimax-m3": {
+        "input": 0.30, "cache_read": 0.06, "output": 1.20,
+        "long": {"above": 512000, "input": 0.60, "cache_read": 0.12, "output": 2.40}
+      },
+      "deepseek-flash": {"input": 0.15, "cache_read": 0.003, "output": 0.60}
+    },
+    "stepfun": {
+      "step-5": {"input": 1.00, "cache_read": 0.10, "output": 2.70},
+      "step-3.5-flash": {"input": 0.10, "cache_read": 0.02, "output": 0.30},
+      "step-3.5-flash-2603": {"input": 0.10, "cache_read": 0.02, "output": 0.30}
+    },
+    "tinker": {
+      "inkling-2-small:peft:262144:serving": {"input": 0.30, "cache_read": 0.03, "output": 1.00},
+      "inkling-2-mini:peft:262144:serving": {"input": 0.15, "cache_read": 0.015, "output": 0.50},
+      "glm-5.3:peft:262144:serving": {"input": 3.78, "cache_read": 0.756, "output": 12.15},
+      "glm-5.3-flash:peft:262144:serving": {"input": 0.60, "cache_read": 0.12, "output": 1.40},
+      "deepseek-v4.1-flash-1214:peft:262144:serving": {"input": 0.35, "cache_read": 0.035, "output": 1.40},
+      "deepseek-v4.1-flash-1017:peft:262144:serving": {"input": 0.35, "cache_read": 0.035, "output": 1.40},
+      "qwen4-35b-a3b:peft:262144:serving": {"input": 0.12, "cache_read": 0.012, "output": 0.96},
+      "qwen3.8-27b:peft:262144:serving": {"input": 0.50, "cache_read": 0.10, "output": 3.50}
+    },
+    "gemini": {
+      "gemini-4-carbon": {"input": 4.0, "cache_read": 0.20, "output": 20.0},
+      "gemini-4-neon": {"input": 3.0, "cache_read": 0.15, "output": 15.0},
+      "gemini-4-hydrogen": {"input": 1.5, "cache_read": 0.075, "output": 7.5},
+      "gemini-helium": {"input": 1.5, "cache_read": 0.075, "output": 7.5},
+      "gemini-3.5-flash-lite": {"input": 0.3, "cache_read": 0.03, "output": 2.5},
+      "gemini-3.1-pro-preview": {
+        "input": 2.0, "cache_read": 0.20, "output": 12.0,
+        "long": {"above": 200000, "input": 4.0, "cache_read": 0.40, "output": 18.0}
+      },
+      "gemini-3.1-pro-preview-customtools": {
+        "input": 2.0, "cache_read": 0.20, "output": 12.0,
+        "long": {"above": 200000, "input": 4.0, "cache_read": 0.40, "output": 18.0}
+      },
+      "gemini-3.1-flash-lite": {"input": 0.25, "cache_read": 0.025, "output": 1.5},
+      "gemini-3-flash-preview": {"input": 0.5, "cache_read": 0.05, "output": 3.0}
+    },
+    "anthropic": {
+      "claude-opus-5-6": {"input": 4.0, "cache_read": 0.20, "cache_write": 5.0, "output": 20.0},
+      "claude-sonnet-5-6": {"input": 2.0, "cache_read": 0.10, "cache_write": 2.5, "output": 10.0}
+    },
+    "openai": {
+      "gpt-6.3-astra": {
+        "input": 8.0, "cache_read": 0.40, "cache_write": 10.0, "output": 40.0,
+        "long": {"above": 272000, "input": 16.0, "cache_read": 0.80, "cache_write": 20.0, "output": 60.0}
+      },
+      "gpt-5.5": {
+        "input": 5.0, "cache_read": 0.50, "output": 30.0,
+        "long": {"above": 272000, "input": 10.0, "cache_read": 1.0, "output": 45.0}
+      },
+      "gpt-5.4": {
+        "input": 2.5, "cache_read": 0.25, "output": 15.0,
+        "long": {"above": 272000, "input": 5.0, "cache_read": 0.50, "output": 22.5}
+      },
+      "gpt-5.4-mini": {"input": 0.75, "cache_read": 0.075, "output": 4.5},
+      "gpt-5.4-nano": {"input": 0.20, "cache_read": 0.02, "output": 1.25},
+      "gpt-5.2": {"input": 1.75, "cache_read": 0.175, "output": 14.0},
+      "gpt-5.1": {"input": 1.25, "cache_read": 0.125, "output": 10.0},
+      "gpt-4.1": {"input": 2.0, "cache_read": 0.50, "output": 8.0}
+    },
+    "sarvam": {
+      "deepseekv4.1-flash-1214": {"input": 14.0, "cache_read": 0.25, "output": 55.0, "currency": "INR"},
+      "glm5.3-flash": {"input": 13.5, "cache_read": 2.5, "output": 45.0, "currency": "INR"}
+    }
+  }
+}

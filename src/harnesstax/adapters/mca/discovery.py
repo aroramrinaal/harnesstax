@@ -1,0 +1,183 @@
+"""Storage paths, session/subagent discovery across all 3 MCA eras, and portable blob loading."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+from .. import read_jsonl
+
+
+def data_dir() -> Path:
+    """Where MCA keeps its sessions and blobs: $MCA_DATA_DIR, else $XDG_DATA_HOME/mca, else ~/.local/share/mca."""
+    own = (os.environ.get("MCA_DATA_DIR") or "").strip()
+    if own:
+        return Path(own).expanduser()
+    base = (os.environ.get("XDG_DATA_HOME") or "").strip()
+    root = Path(base).expanduser() if base else Path.home() / ".local" / "share"
+    return root / "mca"
+
+
+def sessions_dir() -> Path:
+    """Folder holding `<projectKey>/<sessionId>.jsonl` transcripts."""
+    return data_dir() / "sessions"
+
+
+def read_header(path: Path) -> dict:
+    """First line of an MCA transcript (its `session` header), or {} if unreadable."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            row = json.loads(f.readline())
+    except (OSError, ValueError):
+        return {}
+    return row if isinstance(row, dict) and row.get("type") == "session" else {}
+
+
+def is_mca_header(row: dict) -> bool:
+    """Whether a line-1 JSON dict is an MCA session header (distinct from Pi's `type: "session"`)."""
+    if row.get("type") != "session":
+        return False
+    return "mca" in row or (isinstance(row.get("id"), str) and row["id"].startswith("ses_"))
+
+
+def is_subagent_header(header: dict) -> bool:
+    """Whether a session header marks an inline MCA subagent (matches MCA's `catalog.ts`)."""
+    launch = header.get("launch")
+    if not isinstance(launch, dict):
+        return False
+    tags = launch.get("tags")
+    return isinstance(tags, dict) and tags.get("host") == "mca" and tags.get("launcher") == "subagent"
+
+
+def is_subagent(path: Path) -> bool:
+    """Whether `path` is an inline MCA subagent transcript (rolled up into its parent, never top-level)."""
+    return is_subagent_header(read_header(path))
+
+
+def sessions() -> list[Path]:
+    """Every top-level MCA session transcript (excluding `.trash/`, `index.jsonl`, and inline subagents)."""
+    root = sessions_dir()
+    if not root.is_dir():
+        return []
+    found = []
+    for f in sorted(root.glob("*/*.jsonl")):
+        if ".trash" in f.parts or f.name == "index.jsonl":
+            continue
+        header = read_header(f)
+        if not is_mca_header(header) or is_subagent_header(header):
+            continue
+        found.append(f)
+    return found
+
+
+def find(cwd: str) -> Path | None:
+    """Most recently modified top-level MCA session whose recorded `cwd` matches `cwd`."""
+    abs_cwd = os.path.abspath(cwd)
+    real_cwd = os.path.realpath(cwd)
+    matches = []
+    for f in sessions():
+        hcwd = read_header(f).get("cwd")
+        if not isinstance(hcwd, str) or not hcwd:
+            continue
+        if os.path.abspath(hcwd) == abs_cwd or os.path.realpath(hcwd) == real_cwd:
+            matches.append(f)
+    return max(matches, key=lambda p: p.stat().st_mtime, default=None)
+
+
+def read_blob(session_path: Path, ref: dict) -> str | None:
+    """Resolve a `BlobRef` from the archive's own `blobs/` folder first, else `$MCA_DATA_DIR/blobs/`."""
+    sha = ref.get("blob")
+    if not isinstance(sha, str) or not sha:
+        return None
+    # <root>/sessions/<projectKey>/<id>.jsonl -> <root>/blobs/<sha>
+    candidates = [session_path.parent.parent.parent / "blobs" / sha, data_dir() / "blobs" / sha]
+    for cand in candidates:
+        if cand.is_file():
+            try:
+                return cand.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+    return None
+
+
+def discover_subagents(path: Path, rows: list[dict], header: dict) -> list[tuple[str, str, str, Path]]:
+    """Find inline subagent child sessions for `path` across all 3 eras, deduped by child session ID:
+      - Era 3: `subagent` start/end lifecycle lines
+      - Era 2: `subagent` tool result JSON (`ok: true`, `session: "ses_..."`)
+      - Era 2 orphan fallback: sibling `ses_*.jsonl` headers pointing back via `parentSessionId` / `host_session`
+    """
+    found: dict[str, tuple[str, str, Path]] = {}  # child_id -> (role, description, child_path)
+    parent_id = header.get("id") or path.stem
+    call_descs: dict[str, str] = {}
+
+    def record(child_id: str, role: str, desc: str) -> None:
+        if not child_id or child_id == parent_id:
+            return
+        if child_id in found:
+            old_role, old_desc, cpath = found[child_id]
+            found[child_id] = (old_role or role, old_desc or desc, cpath)
+        else:
+            found[child_id] = (role, desc, path.parent / f"{child_id}.jsonl")
+
+    for r in rows:
+        kind = r.get("type")
+        if kind == "request":
+            msg = r.get("message") or {}
+            for tc in msg.get("tool_calls") or []:
+                fn = tc.get("function") or {}
+                if fn.get("name") == "subagent":
+                    call_descs[tc.get("id") or ""] = _extract_subagent_desc(fn.get("arguments"))
+        elif kind == "subagent" and r.get("event") == "start":
+            sid = r.get("session")
+            if isinstance(sid, str):
+                record(sid, str(r.get("agent") or ""), str(r.get("description") or ""))
+        elif kind == "message":
+            msg = r.get("message") or {}
+            if msg.get("role") != "tool":
+                continue
+            raw_content = msg.get("content")
+            if isinstance(raw_content, dict) and "blob" in raw_content:
+                raw_content = read_blob(path, raw_content)
+            if not isinstance(raw_content, str) or '"session"' not in raw_content:
+                continue
+            try:
+                parsed = json.loads(raw_content)
+            except ValueError:
+                continue
+            if (isinstance(parsed, dict) and parsed.get("ok") is True
+                    and isinstance(parsed.get("session"), str) and parsed["session"].startswith("ses_")
+                    and isinstance(parsed.get("agent"), str)):
+                desc = call_descs.get(msg.get("tool_call_id") or "", "")
+                record(parsed["session"], parsed["agent"], desc)
+
+    if path.parent.is_dir():
+        for sibling in sorted(path.parent.glob("ses_*.jsonl")):
+            if sibling == path:
+                continue
+            sh = read_header(sibling)
+            if not is_subagent_header(sh):
+                continue
+            launch = sh.get("launch") or {}
+            tags = launch.get("tags") or {}
+            if launch.get("parentSessionId") == parent_id or tags.get("host_session") == parent_id:
+                sid = sh.get("id") or sibling.stem
+                record(str(sid), str(tags.get("role") or "subagent"), "")
+
+    return [(cid, role, desc, cpath) for cid, (role, desc, cpath) in found.items()]
+
+
+def subagent_logs(path: Path) -> list[Path]:
+    """Child subagent transcript files belonging to `path` (for cache invalidation in `logs.read_with`)."""
+    rows = read_jsonl(path)
+    header = next((r for r in rows if r.get("type") == "session"), {})
+    return [child_path for _, _, _, child_path in discover_subagents(path, rows, header) if child_path.is_file()]
+
+
+def _extract_subagent_desc(arguments) -> str:
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except ValueError:
+            return ""
+    return str(arguments.get("description") or "") if isinstance(arguments, dict) else ""
