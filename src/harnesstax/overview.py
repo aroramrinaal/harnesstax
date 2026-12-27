@@ -10,6 +10,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import statistics
 import time
 from collections import defaultdict
@@ -208,7 +209,8 @@ def _sum(rs: list[dict]) -> dict:
         "tools_unknown": sum(1 for r in rs if r["tools"]["never_called"] is None),
         "partly_priced": sum(1 for r in rs if r["unpriced"]),
         "no_price": sorted({m for r in rs for m in r["unpriced"]}),
-        "subagents": _sum_subagents([r["subagents"] for r in rs]),
+        "subagents": {**_sum_subagents([r["subagents"] for r in rs]),
+                      "squads": [_squad(r) for r in rs if r["subagents"]["started"] > r["subagents"]["unpriced"]]},
         "sessions_list": [_row(r) for r in rs],
     }
 
@@ -220,9 +222,15 @@ def _sum_subagents(subs: list[dict]) -> dict:
             "started": sum(sub["started"] for sub in subs), "cost": sum(sub["cost"] for sub in subs),
             "unpriced": sum(sub["unpriced"] for sub in subs),
             "unpriced_models": sorted({m for sub in subs for m in sub["unpriced_models"]}),
-            "by_type": _merge([sub["by_type"] for sub in subs]),
-            "squads": [{"started": sub["started"] - sub["unpriced"], "cost": sub["cost"]} for sub in subs
-                       if sub["started"] > sub["unpriced"]]}
+            "by_type": _merge([sub["by_type"] for sub in subs])}
+
+
+def _squad(r: dict) -> dict:
+    """A session's subagents, as `_squads` draws them: how many have a price, their cost, and the session's folder and
+    first day."""
+    sub = r["subagents"]
+    return {"started": sub["started"] - sub["unpriced"], "cost": sub["cost"], "cwd": r["cwd"],
+            "day": min(r["days"], default="")}
 
 
 def _tools(rs: list[dict]) -> list[dict]:
@@ -309,7 +317,8 @@ def _subagents(s: dict) -> list[list[tuple[str, str]]]:
 
 def _squads(s: dict, width: int) -> list[list[tuple[str, str]]]:
     """The subagents drawn for a terminal, in a table `width` columns wide: how many there are and what they cost,
-    then a row for each session that started some, the largest squad first: how many, an invader for each, their cost.
+    then a row for each session that started some, the largest squad first: how many, an invader for each, their cost,
+    and under it the session's folder and day.
     A squad of more than SQUAD makes every invader stand for more subagents, as the last line then says; the sessions
     past SQUAD_ROWS share a row. With no subagent whose cost is known, the line of `_subagents` says it."""
     sub = s["subagents"]
@@ -334,7 +343,9 @@ def _squads(s: dict, width: int) -> list[list[tuple[str, str]]]:
         body, feet = (" ".join([piece] * invaders) for piece in INVADER)
         rows.append([("  ", ""), (f"{squad['started']:>{counts},}", "headline"), ("  ", ""), (body, f"squad{k}"),
                      (" " * (room - counts - 4 - len(body)), ""), numbers(squad["cost"])])
-        rows.append([(" " * (counts + 4), ""), (feet, f"squad{k}")])
+        left = width - counts - 4 - len(feet)
+        label = _folder_and_day(squad, left - 2, s["last"][:4])
+        rows.append([(" " * (counts + 4), ""), (feet, f"squad{k}"), (f"{label:>{left}}", "muted")])
     if len(shown) < len(squads):
         rest = squads[len(shown):]
         rows.append([("  ", ""), (f"{sum(squad['started'] for squad in rest):>{counts},}", "headline"),
@@ -413,6 +424,19 @@ def render(summary: dict, notes: list[str], dashboard: list[str] | None = None, 
     if theme:
         styles.update({f"squad{k}": (foreground(color), END) for k, color in enumerate(SQUADS[theme])})
     return "\n".join(_line(row, i < first_unwrapped, styles) for i, row in enumerate(rows))
+
+
+def _folder_and_day(squad: dict, room: int, year: str) -> str:
+    """Where and when a session ran, in `room` columns: "harnesstax · Dec 3", the folder's name cut if it is too long,
+    the day with its year unless it is `year`; only one of them if the log does not say the other."""
+    day = ""
+    if squad["day"]:
+        d = date.fromisoformat(squad["day"])
+        day = f"{d:%b} {d.day}" + (f", {d.year}" if f"{d.year}" != year else "")
+    folder = printable(re.split(r"[/\\]", squad["cwd"].rstrip("/\\"))[-1])
+    if folder:
+        folder = shorten(folder, room - (len(day) + len(" · ") if day else 0))
+    return " · ".join(filter(None, [folder, day]))
 
 
 def _harness_table(harnesses: dict[str, dict]) -> list[list[tuple[str, str]]]:

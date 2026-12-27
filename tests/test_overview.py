@@ -380,7 +380,7 @@ def test_each_part_wears_its_color_on_its_bars_only(monkeypatch, theme):
     assert f"{BOLD}Subagents:{END}" in colored and f"{BOLD}Dashboard{END}" in colored
 
 
-def with_subagents(*squads, unpriced=0):
+def with_subagents(*squads, unpriced=0, cwd="/w/app", day="2026-12-01"):
     """The summary with a session for each of `squads`, each {type: how many}; every subagent cost a cent."""
     by_type = {}
     for squad in squads:
@@ -390,7 +390,7 @@ def with_subagents(*squads, unpriced=0):
     sizes = [sum(squad.values()) for squad in squads]
     sub = {"started": sum(sizes) + unpriced, "unpriced": unpriced, "unpriced_models": ["my-model"] if unpriced else [],
            "cost": sum(sizes) / 100, "sessions": len(sizes), "by_type": by_type,
-           "squads": [{"started": n, "cost": n / 100} for n in sizes]}
+           "squads": [{"started": n, "cost": n / 100, "cwd": cwd, "day": day} for n in sizes]}
     return {**SUMMARY, "all": {**SUMMARY["all"], "subagents": sub}}
 
 
@@ -404,9 +404,9 @@ def test_a_terminal_draws_an_invader_for_each_subagent_in_a_row_per_session():
     assert drawn(with_subagents({"Explore": 1}, {"Explore": 2, "Plan": 1}, unpriced=2)) == [
         "4 subagents in 2 of 3 sessions                     $0.04     <1%",
         "   3  ▟█▙ ▟█▙ ▟█▙                                  $0.03     <1%",
-        "      ▘ ▝ ▘ ▝ ▘ ▝",
+        "      ▘ ▝ ▘ ▝ ▘ ▝                                    app · Dec 1",
         "   1  ▟█▙                                          $0.01     <1%",
-        "      ▘ ▝",
+        "      ▘ ▝                                            app · Dec 1",
         "  1 row = 1 session · 1 ▟█▙ = 1 subagent",
         "  Types: 3 Explore and 1 Plan",
         "  2 more (my-model): no price"]
@@ -426,6 +426,27 @@ def test_the_squads_keep_their_size_and_add_up_however_many_there_are(sizes, eac
     assert drew == [-(-n // each) for n in sizes[:rows]] and max(drew) <= 9
     assert f"  1 row = 1 session · 1 ▟█▙ = {plural(each, 'subagent')}" in lines
     assert (f"in {len(sizes) - 4} more sessions" in "".join(lines)) == (len(sizes) > 5)
+
+
+@pytest.mark.parametrize("cwd, day, label", [
+    ("/w/harnesstax/", "2026-12-03", "harnesstax · Dec 3"), ("C:\\w\\app", "2025-01-09", "app · Jan 9, 2025"),
+    ("", "2026-12-03", "Dec 3"), ("/w/app", "", "app"), ("", "", ""),
+    ("/w/a-folder-with-a-very-long-name", "2026-12-27", "a-folder-wi… · Dec 27")])
+def test_a_squads_row_names_the_sessions_folder_and_day(cwd, day, label):
+    """Under its cost, up to the table's edge; the name is cut before it could touch nine invaders."""
+    feet = drawn(with_subagents({"Explore": 9}, cwd=cwd, day=day))[2]
+    assert feet.split("▘ ▝")[-1].strip() == label and feet.count("▘ ▝") == 9
+    assert len(feet) == 64 and feet[41:43] == "  "
+
+
+def test_the_squads_of_real_logs_carry_their_folder_and_day(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARNESSTAX_HOME", str(tmp_path / "home"))
+    sessions(tmp_path)
+    sums, _, _ = cli.everything([tmp_path], tmp_path / "d.html")
+    sub = sums["all"]["subagents"]
+    assert len(sub["squads"]) == sub["sessions"] == 2
+    assert sum(squad["started"] for squad in sub["squads"]) == sub["started"] - sub["unpriced"]
+    assert all(squad["cwd"].startswith("/w") and squad["day"] for squad in sub["squads"])
 
 
 def test_the_squads_are_drawn_in_color_only_and_when_a_subagent_has_a_price():
