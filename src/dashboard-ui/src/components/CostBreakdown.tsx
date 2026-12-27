@@ -7,6 +7,8 @@ interface CostBreakdownProps {
   total: number;
   neverCalledCost?: number;
   compact?: boolean;
+  activeGroup?: GroupKey | null;
+  onHoverGroup?: (group: GroupKey | null) => void;
 }
 
 interface SubPart {
@@ -30,6 +32,8 @@ export function CostBreakdown({
   total,
   neverCalledCost = 0,
   compact = false,
+  activeGroup = null,
+  onHoverGroup,
 }: CostBreakdownProps) {
   const blocks: GroupBlock[] = [];
   let maxKey: GroupKey | null = null;
@@ -69,11 +73,19 @@ export function CostBreakdown({
   if (!blocks.length) return null;
 
   return (
-    <div className={`parts-grid${compact ? " compact" : ""}`}>
+    <div
+      className={`parts-grid${compact ? " compact" : ""}${activeGroup ? " synced" : ""}`}
+      onPointerLeave={onHoverGroup ? () => onHoverGroup(null) : undefined}
+    >
       {blocks.map((b) => {
         const isTop = b.key === maxKey;
+        const isLit = activeGroup === b.key;
         return (
-          <div key={b.key} className={`part-card${isTop ? " top" : ""}`}>
+          <div
+            key={b.key}
+            className={`part-card${isTop ? " top" : ""}${isLit ? " lit" : ""}`}
+            onPointerEnter={onHoverGroup ? () => onHoverGroup(b.key) : undefined}
+          >
             <div className="part-head">
               <span className="part-title">
                 <span className={`sw ${b.key}`} aria-hidden="true" />

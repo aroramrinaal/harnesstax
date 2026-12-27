@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
-import { harnessId } from "./format";
-import { harnessColor, type DashboardPayload, type HarnessChoice } from "./types";
+import { dollars, harnessId } from "./format";
+import { harnessColor, type DashboardPayload, type GroupKey, type HarnessChoice } from "./types";
 import { CostBreakdown } from "./components/CostBreakdown";
+import { Dropdown } from "./components/Dropdown";
 import { Footer } from "./components/Footer";
-import { HeroBand } from "./components/HeroBand";
+import { HeroOverview } from "./components/HeroOverview";
 import { NotesSection } from "./components/NotesSection";
 import { SectionDock, type DockSection } from "./components/SectionDock";
+import { SegmentedSwitch } from "./components/SegmentedSwitch";
 import { SessionsSection } from "./components/SessionsSection";
 import { SubagentsSection } from "./components/SubagentsSection";
 import { TimelineSection } from "./components/TimelineSection";
@@ -38,19 +40,25 @@ export function App({ data }: AppProps) {
   );
 
   const [selectedKey, setSelectedKey] = useState<string>(choices[0]?.key ?? "all");
+  const [activeGroup, setActiveGroup] = useState<GroupKey | null>(null);
   const active = choices.find((c) => c.key === selectedKey) ?? choices[0]!;
   const sum = active.sum;
+  const singleHarness = harnesses.length === 1 ? harnesses[0] : null;
 
   const dockSections = useMemo<DockSection[]>(() => {
-    const secs: DockSection[] = [
+    return [
       { id: "overview", label: "Cost" },
       ...(Object.keys(sum.days).length > 0 ? [{ id: "timeline", label: "Time" }] : []),
       { id: "sessions", label: "Sessions" },
       ...(sum.tools.length > 0 ? [{ id: "tools", label: "Tools" }] : []),
       ...(sum.subagents.started > 0 ? [{ id: "subagents", label: "Agents" }] : []),
     ];
-    return secs;
   }, [sum.days, sum.tools.length, sum.subagents.started]);
+
+  const handleSelectHarness = (key: string) => {
+    setActiveGroup(null);
+    setSelectedKey(key);
+  };
 
   return (
     <div className="page">
@@ -65,16 +73,52 @@ export function App({ data }: AppProps) {
 
       <header className="topbar">
         <h1>HarnessTax</h1>
+
+        {choices.length > 1 && choices.length <= 4 && (
+          <SegmentedSwitch
+            label="Filter by harness"
+            value={active.key}
+            onChange={handleSelectHarness}
+            className="hero-switch"
+            options={choices.map((c) => ({
+              value: c.key,
+              label: c.key === "all" ? "All" : c.name,
+              dot: c.key === "all" ? undefined : c.color,
+            }))}
+          />
+        )}
+
+        {choices.length > 4 && (
+          <Dropdown
+            label="Harness"
+            value={active.key}
+            onChange={handleSelectHarness}
+            options={choices.map((c) => ({
+              value: c.key,
+              label: c.name,
+              dot: c.key === "all" ? undefined : c.color,
+              meta: dollars(c.sum.total),
+            }))}
+          />
+        )}
+
+        {singleHarness && (
+          <div className="single-tag" aria-label={`Harness: ${singleHarness.name}`}>
+            <span className="dot-brand" style={{ background: singleHarness.color }} aria-hidden="true" />
+            <span>{singleHarness.name}</span>
+          </div>
+        )}
       </header>
 
       <SectionDock sections={dockSections} revealAfter="hero-total" />
 
       <main className="wrap">
-        <HeroBand
+        <HeroOverview
           active={active}
-          choices={choices}
           harnesses={harnesses}
-          onSelectHarness={setSelectedKey}
+          activeGroup={activeGroup}
+          onHoverGroup={setActiveGroup}
+          onSelectHarness={handleSelectHarness}
         />
 
         <section id="breakdown" className="section" aria-labelledby="breakdown-title">
@@ -86,6 +130,8 @@ export function App({ data }: AppProps) {
             reasoning={sum.reasoning}
             total={sum.total}
             neverCalledCost={sum.never_called_cost}
+            activeGroup={activeGroup}
+            onHoverGroup={setActiveGroup}
           />
         </section>
 
