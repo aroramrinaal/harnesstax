@@ -19,7 +19,7 @@ interface AppProps {
 
 export function App({ data }: AppProps) {
   if (data.mode === "session") {
-    return <SingleSessionView report={data.report} made={data.made} />;
+    return <SingleSessionView report={data.report} made={data.made} live={data.live} />;
   }
   return <OverviewDashboard data={data} />;
 }

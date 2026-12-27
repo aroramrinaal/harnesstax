@@ -154,6 +154,7 @@ def _report_parser() -> argparse.ArgumentParser:
                    f"{serve.PORT}, or any free port)")
     p.add_argument("--out", type=Path, metavar="FILE", help="write the single-session web UI HTML to FILE")
     p.add_argument("--no-link", action="store_true", help="with --out/--open: only write the HTML file, no server")
+    p.add_argument("--live", action="store_true", help="with --open: re-read the session log on refresh and serve /api/report")
     p.add_argument("--tty", action="store_true", help=argparse.SUPPRESS)  # print to the terminal (used after /exit)
     p.add_argument("--after", type=int, help=argparse.SUPPRESS)  # with --tty: print once this process has exited
     return p
@@ -186,16 +187,40 @@ def _report_command(argv: list[str]) -> int:
         return 0
     print(text, flush=True)
 
-    wants_ui = bool(args.open or args.port is not None or args.out is not None)
+    wants_ui = bool(args.open or args.port is not None or args.out is not None or args.live)
     if not wants_ui:
         return 0
     if not calls(result):
         return 0
 
-    html_path = dashboard.write_session(result, args.out or (prices.home() / "session.html"))
+    live = bool(args.live)
+    html_path = dashboard.write_session(result, args.out or (prices.home() / "session.html"), live=live)
     remote = _seen_remotely()
-    wants_server = not args.no_link and remote != "cloud" and (args.out is None or args.port is not None or args.open)
-    server = _start_server(args.port, html_path) if wants_server else None
+    wants_server = not args.no_link and remote != "cloud" and (args.out is None or args.port is not None or args.open or live)
+    render_page = render_json = None
+    if wants_server and live:
+        last_good = [result]
+
+        def _latest() -> dict:
+            try:
+                fresh = report(path, args.harness)
+                if calls(fresh):
+                    last_good[0] = fresh
+            except Exception:
+                pass  # tolerate transient mid-write reads while the session is actively appending
+            return last_good[0]
+
+        def render_page() -> bytes:
+            return dashboard.session_page(_latest(), live=True).encode("utf-8")
+
+        def render_json() -> bytes:
+            return json.dumps(dashboard.session_payload(_latest(), live=True), ensure_ascii=False, default=str).encode("utf-8")
+
+    server = (
+        _start_server(args.port, html_path, render_page=render_page, render_json=render_json)
+        if wants_server and live
+        else (_start_server(args.port, html_path) if wants_server else None)
+    )
     url = f"http://127.0.0.1:{server.server_port}/" if server is not None else None
     lines = serve.describe(html_path, url, remote=remote, foreground=server is not None)
     if url and sys.stdout.isatty() and _hyperlinks():
@@ -346,10 +371,10 @@ def _all(argv: list[str]) -> int:
     return 0
 
 
-def _start_server(port: int | None, path: Path):
+def _start_server(port: int | None, path: Path, render_page=None, render_json=None):
     """Bind the foreground dashboard server. Raises Problem when an explicit `--port` is taken."""
     try:
-        return serve.open_server(port=port, file=path)
+        return serve.open_server(port=port, file=path, render_page=render_page, render_json=render_json)
     except OSError as e:
         if port is not None:
             raise Problem(str(e)) from None

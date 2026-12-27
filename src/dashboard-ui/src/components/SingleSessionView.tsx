@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { dollars, fullDate, heroDollars, percent, plural, shortId, shortNumber, toolLabel } from "../format";
 import {
   GROUPS,
@@ -7,6 +7,7 @@ import {
   partGroup,
   type GroupKey,
   type SessionReportData,
+  type SingleSessionPayload,
 } from "../types";
 import { ContextRamp } from "./ContextRamp";
 import { CostBreakdown } from "./CostBreakdown";
@@ -18,13 +19,17 @@ import { SubagentModal } from "./SubagentModal";
 interface SingleSessionViewProps {
   report: SessionReportData;
   made: string;
+  live?: boolean;
 }
 
 type SessionToolFilter = "all" | "called" | "unused";
 
 const TOOLS_LIMIT = 12;
 
-export function SingleSessionView({ report, made }: SingleSessionViewProps) {
+export function SingleSessionView({ report: initialReport, made: initialMade, live = false }: SingleSessionViewProps) {
+  const [report, setReport] = useState<SessionReportData>(initialReport);
+  const [made, setMade] = useState<string>(initialMade);
+  const [refreshing, setRefreshing] = useState(false);
   const [activeGroup, setActiveGroup] = useState<GroupKey | null>(null);
   const [toolFilter, setToolFilter] = useState<SessionToolFilter>("all");
   const [showAllTools, setShowAllTools] = useState(false);
@@ -36,6 +41,35 @@ export function SingleSessionView({ report, made }: SingleSessionViewProps) {
     outputs_cost: number;
     calls: number;
   } | null>(null);
+
+  const refreshLive = useCallback(async () => {
+    if (!live || refreshing) return;
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/report", { cache: "no-store" });
+      if (res.ok) {
+        const next = (await res.json()) as SingleSessionPayload;
+        if (next.report) setReport(next.report);
+        if (next.made) setMade(next.made);
+      }
+    } catch {
+      // ignore transient disconnects
+    } finally {
+      setRefreshing(false);
+    }
+  }, [live, refreshing]);
+
+  useEffect(() => {
+    if (!live) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "r" || e.key === "R") void refreshLive();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [live, refreshLive]);
 
   const { groups, partsMap, reasoning } = useMemo(() => {
     const g: Record<string, number> = {};
@@ -180,6 +214,18 @@ export function SingleSessionView({ report, made }: SingleSessionViewProps) {
           </span>
           <span className="single-tag mono-dim">{shortId(report.session)}</span>
           {report.started && <span className="hero-range">{fullDate(report.started)}</span>}
+          {live && (
+            <button
+              type="button"
+              className="live-refresh-btn"
+              onClick={() => void refreshLive()}
+              disabled={refreshing}
+              title="Re-read active session log (R)"
+            >
+              <span className="dot-live" aria-hidden="true" />
+              <span>{refreshing ? "Refreshing…" : "Refresh"}</span>
+            </button>
+          )}
         </div>
       </header>
 

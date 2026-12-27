@@ -196,6 +196,7 @@ export interface SingleSessionPayload {
   mode: "session";
   report: SessionReportData;
   made: string;
+  live?: boolean;
 }
 
 export type DashboardPayload = OverviewPayload | SingleSessionPayload;

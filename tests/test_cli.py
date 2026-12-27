@@ -868,3 +868,53 @@ def test_single_session_report_supports_out_and_open_foreground_ui(computer, cap
     assert started == [(4829, prices.home() / "session.html")]
     assert opened == ["http://127.0.0.1:4829/"]
     assert served == [4829]
+
+
+def test_single_session_live_mode_serves_fresh_html_and_api_report(computer, monkeypatch):
+    import http.client
+    import threading
+    from make_logs import pi_reply, pi_usage, write
+
+    log = write(computer / "pi-live.jsonl", [
+        {"type": "session", "id": "pi-live", "timestamp": "2026-01-01T00:00:00Z", "cwd": "/w"},
+        {"type": "message", "id": "e1", "parentId": None, "timestamp": "2026-01-01T00:00:00Z",
+         "message": {"role": "user", "content": "hi"}},
+        pi_reply("e2", "e1", "ok", pi_usage(1000)),
+    ])
+    holder = []
+
+    def capture_serve(server):
+        holder.append(server)
+        t = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        t.start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+            conn.request("GET", "/api/report", headers={"Host": f"127.0.0.1:{server.server_port}"})
+            r1 = json.loads(conn.getresponse().read())
+            assert r1["live"] is True and r1["report"]["roles"]["main"]["calls"] == 1
+
+            # Append a second turn while the server is running: /api/report and / must reflect it live.
+            with open(log, "a") as f:
+                f.write(json.dumps({"type": "message", "id": "e3", "parentId": "e2",
+                                    "timestamp": "2026-01-01T00:01:00Z",
+                                    "message": {"role": "user", "content": "more"}}) + "\n")
+                f.write(json.dumps(pi_reply("e4", "e3", "done", pi_usage(2500))) + "\n")
+
+            conn.request("GET", "/api/report", headers={"Host": f"127.0.0.1:{server.server_port}"})
+            r2 = json.loads(conn.getresponse().read())
+            assert r2["report"]["roles"]["main"]["calls"] == 2
+
+            conn.request("GET", "/", headers={"Host": f"127.0.0.1:{server.server_port}"})
+            html = conn.getresponse().read().decode("utf-8")
+            m = re.search(r'<script id="harnesstax-data" type="application/json">(.*?)</script>', html, re.S)
+            assert m is not None and json.loads(m.group(1))["report"]["roles"]["main"]["calls"] == 2
+            conn.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            t.join(timeout=2)
+
+    monkeypatch.setattr(cli, "_open", lambda url: True)
+    monkeypatch.setattr(cli, "_serve_foreground", capture_serve)
+    assert cli.main([str(log), "--open", "--live", "--port", "0"]) == 0
+    assert len(holder) == 1

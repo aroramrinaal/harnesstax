@@ -150,10 +150,15 @@ def run(idle: float = IDLE) -> int:
     return 0
 
 
-def open_server(port: int | None = None, file: Path | None = None) -> _Server:
+def open_server(
+    port: int | None = None,
+    file: Path | None = None,
+    render_page: Callable[[], bytes] | None = None,
+    render_json: Callable[[], bytes] | None = None,
+) -> _Server:
     """Bind a foreground dashboard server on `port` (strictly, when given) or on PORT then any free port."""
     ports = [port] if port is not None else [PORT, 0]
-    server = _bind(ports, file=file)
+    server = _bind(ports, file=file, render_page=render_page, render_json=render_json)
     if server is None:
         if port is not None:
             raise OSError(f"port {port} is already in use")
@@ -179,11 +184,16 @@ def serve_forever(server: _Server) -> None:
             signal.signal(signal.SIGTERM, prev_sigterm)
 
 
-def _bind(ports: list, file: Path | None = None) -> _Server | None:
+def _bind(
+    ports: list,
+    file: Path | None = None,
+    render_page: Callable[[], bytes] | None = None,
+    render_json: Callable[[], bytes] | None = None,
+) -> _Server | None:
     """A server on the first of `ports` that is free; None when none is."""
     for port in dict.fromkeys(p for p in ports if isinstance(p, int)):  # each port once, in order; None is no port
         try:
-            return _Server(("127.0.0.1", port), _Page, file=file)
+            return _Server(("127.0.0.1", port), _Page, file=file, render_page=render_page, render_json=render_json)
         except OSError:
             continue
     return None
@@ -220,11 +230,19 @@ class _Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = sys.platform != "win32"  # Windows would let a second server take the same port
 
-    def __init__(self, *args, file: Path | None = None) -> None:
+    def __init__(
+        self,
+        *args,
+        file: Path | None = None,
+        render_page: Callable[[], bytes] | None = None,
+        render_json: Callable[[], bytes] | None = None,
+    ) -> None:
         super().__init__(*args)
         self.visited = time.monotonic()
         self.owner = _owner(self.server_address)  # the user whose connections alone it answers; None: anyone's
         self.file = file
+        self.render_page = render_page
+        self.render_json = render_json
 
 
 def _html(*paragraphs: str) -> bytes:
@@ -277,11 +295,15 @@ class _Page(http.server.BaseHTTPRequestHandler):
             self._send(302, b"", body, location=f"http://127.0.0.1{port or ''}{target}")
         elif path == "/favicon.ico":  # every browser asks for it: no icon, and no error
             self._send(204, b"", body)
+        elif path == "/api/report" and self.server.render_json is not None:
+            data = self.server.render_json()
+            self.server.visited = time.monotonic()
+            self._send(200, data, body, content_type="application/json; charset=utf-8")
         elif path != "/":  # any other address, such as an older link, which had a secret in it (/<secret>/)
             self._send(302, b"", body, location="/")
         else:
             try:
-                data = (self.server.file or page()).read_bytes()
+                data = self.server.render_page() if self.server.render_page is not None else (self.server.file or page()).read_bytes()
             except OSError:
                 self._send(404, GONE, body)
                 return
@@ -299,14 +321,21 @@ class _Page(http.server.BaseHTTPRequestHandler):
             return NOT_YOURS
         return None
 
-    def _send(self, status: int, data: bytes, body: bool, location: str | None = None) -> None:
+    def _send(
+        self,
+        status: int,
+        data: bytes,
+        body: bool,
+        location: str | None = None,
+        content_type: str = "text/html; charset=utf-8",
+    ) -> None:
         """Send an answer: its status, the headers every answer carries, and `data` if `body`."""
         self.send_response(status)
         self.send_header(MARK, "1")
         if location:
             self.send_header("Location", location)
         if data:
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", content_type)
         if status != 204:  # a response with no content says nothing of its length
             self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")

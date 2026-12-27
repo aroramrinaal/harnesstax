@@ -95,17 +95,24 @@ def page(summary: dict, reports: list[dict], notes: list[str], where: str = "on 
     return _render_html(payload, "HarnessTax")
 
 
-def write_session(report: dict, path: Path) -> Path:
-    """Write a dedicated single-session dashboard to `path`, and return it."""
-    return _atomic_write(session_page(report), path)
-
-
-def session_page(report: dict) -> str:
-    """Render the self-contained single-file Single-Session React UI HTML."""
+def session_payload(report: dict, live: bool = False) -> dict:
+    """Build the JSON payload for a single-session UI (used both embedded in HTML and by `/api/report`)."""
     now = datetime.now()
-    payload = {
+    payload: dict = {
         "mode": "session",
         "report": report,
         "made": f"{now:%b} {now.day}, {now.year} at {now:%H:%M}",
     }
-    return _render_html(payload, "HarnessTax")
+    if live:
+        payload["live"] = True
+    return payload
+
+
+def write_session(report: dict, path: Path, live: bool = False) -> Path:
+    """Write a dedicated single-session dashboard to `path`, and return it."""
+    return _atomic_write(session_page(report, live=live), path)
+
+
+def session_page(report: dict, live: bool = False) -> str:
+    """Render the self-contained single-file Single-Session React UI HTML."""
+    return _render_html(session_payload(report, live=live), "HarnessTax")
