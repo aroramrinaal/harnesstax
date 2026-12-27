@@ -5,6 +5,9 @@ using it from your phone, and common questions. How the cost is split is in [met
 
 ## Every command
 
+These are this fork's commands; the original HarnessTax lacks some of them. The README says
+[how to install the fork](../README.md#added-in-this-fork).
+
 ```bash
 harnesstax all [FOLDER ...] [--open]     # every session, and the dashboard
 harnesstax                               # the latest session started in this folder
@@ -18,7 +21,7 @@ harnesstax report SESSION --open           # a single-session page, in a browser
 harnesstax report SESSION --open --live    # re-read the log on refresh, while the session runs
 harnesstax report SESSION --open --port 0  # let the OS pick a free port
 harnesstax report SESSION --out FILE       # write the page to FILE, with no link to it
-harnesstax report SESSION --no-link        # only write the page (~/.harnesstax/session.html)
+harnesstax report SESSION --open --no-link # open the page from its file, with no server
 
 harnesstax all --open                      # the dashboard, in a browser
 harnesstax all --port PORT                 # serve the dashboard on PORT, in the foreground until Ctrl+C
@@ -26,6 +29,8 @@ harnesstax all --background                # serve the dashboard in the backgrou
 harnesstax all --out FILE                  # write the dashboard to FILE, with no link to it
 harnesstax all --no-link                   # only write the dashboard's file
 ```
+
+`SESSION` is the path of a session's log. To name a session by its id, give `--session-id ID` instead.
 
 `--port` defaults to 4829, or any free port; `--port 0` picks a free one. On `all`, `--port` cannot be combined
 with `--background`, and `--out` leaves out the link unless `--port` is given. `--harness` limits either command
@@ -53,7 +58,8 @@ At the end, `harnesstax all` gives two ways to open the dashboard: a link (`http
   WSL and on hosts where `/proc/net/tcp` cannot be read.
 - Open the link when `harnesstax all` or `/ht all` prints it. While no HarnessTax server runs, another user of a
   shared host could answer at that address.
-- It stops an hour after your last visit; the next `harnesstax all` brings it back.
+- `harnesstax all` serves it until you press Ctrl+C. With `--background`, and for `/ht all`, it stops an hour after
+  your last visit, and the same command brings it back.
 - It uses port 4829 when that is free, and says so when the port changes.
 - On a host you reach over SSH, it also prints the command to run on your own computer first, such as
   `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:4829:127.0.0.1:4829 you@host`.
@@ -64,7 +70,7 @@ At the end, `harnesstax all` gives two ways to open the dashboard: a link (`http
 `harnesstax report SESSION --open` serves one session on its own page instead of the dashboard, at a link like
 the one above. Add `--live` to re-read the session log each time you refresh (the page's Refresh button or `R`),
 for a session your agent is still writing to. `--port PORT` picks the port, `--out FILE` writes the page to that
-file, and `--no-link` writes the page alone, at `~/.harnesstax/session.html` by default.
+file, and `--open --no-link` opens the page from its file, `~/.harnesstax/session.html` by default, with no server.
 
 ## In your agent
 
@@ -81,7 +87,7 @@ and Pi keeps one in its footer. When you quit Claude Code or Pi, the full report
   the colors of the parts (prefix blue, user prompts light blue, accumulated context gold, output teal, other gray),
   red marks tools never called, and gray marks what matters less. With the theme "auto", the plug-in reads the
   terminal's `COLORFGBG`; without it, text keeps the terminal's own color. `NO_COLOR=1` turns colors off.
-- With the command installed (`pipx install harnesstax`), the status line can keep a running summary. Add to
+- With the command installed (see the [README](../README.md#added-in-this-fork)), the status line can keep a running summary. Add to
   `~/.claude/settings.json`: `{"statusLine": {"type": "command", "command": "harnesstax statusline"}}`.
 
 ### Codex
@@ -113,7 +119,7 @@ send it one of these messages.
 To try it without installing anything:
 
 ```text
-Run uvx harnesstax all and show me its output exactly as printed.
+Run uvx harnesstax all --no-link and show me its output exactly as printed.
 ```
 
 To install the plug-in in Claude Code:

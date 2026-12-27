@@ -39,7 +39,15 @@ These two adapters are my own work. They are not part of the paper or its result
 uvx --from git+https://github.com/aroramrinaal/harnesstax harnesstax all --open
 ```
 
-The commands below install the original HarnessTax, which reads Claude Code, Codex and Pi.
+To keep the `harnesstax` command, install it from a clone; `-e` makes it follow your edits:
+
+```bash
+git clone https://github.com/aroramrinaal/harnesstax
+uv tool install -e ./harnesstax
+```
+
+The commands under [Getting started](#getting-started) install the original HarnessTax, which reads Claude Code, Codex
+and Pi. Once this fork is installed as above, `uvx harnesstax` runs the fork instead.
 
 ## Getting started
 
@@ -72,7 +80,7 @@ HarnessTax works with [Remote Control](https://code.claude.com/docs/en/remote-co
 phone drives Claude Code on your host. To see every session, send Claude:
 
 ```text
-Run uvx harnesstax all and show me its output exactly as printed.
+Run uvx harnesstax all --no-link and show me its output exactly as printed.
 ```
 
 To install the plug-in, send:
@@ -99,7 +107,7 @@ describes what an adapter does. The plug-ins are in [`integrations/`](integratio
 [`src/codex-plugin/`](src/codex-plugin/).
 
 ```bash
-python3 -m pytest -q                        # run the tests
+uv run --extra dev python -m pytest -q      # run the tests
 PYTHONPATH=src python3 -m harnesstax all    # run from a clone
 ```
 

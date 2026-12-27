@@ -7,7 +7,7 @@ Run `python3 <root>/codex-plugin/run_harnesstax.py report --harness codex` in th
 `<root>/codex-plugin/skills/ht/SKILL.md`).
 
 If the user asked about all their sessions rather than this one, run
-`python3 <root>/codex-plugin/run_harnesstax.py all` instead. It cannot run in the sandbox: it writes the dashboard to `~/.harnesstax` and starts a server on this host
+`python3 <root>/codex-plugin/run_harnesstax.py all --background` instead. It cannot run in the sandbox: it writes the dashboard to `~/.harnesstax` and starts a server on this host
 for the dashboard's link. So run it outside the sandbox from the start: request escalation with
 `sandbox_permissions: "require_escalated"` and the justification "Let HarnessTax write its dashboard to ~/.harnesstax
 and serve it on this host?". If the request is refused or cannot be made, do not run it in the sandbox; tell the

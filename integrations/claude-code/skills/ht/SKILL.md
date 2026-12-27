@@ -6,6 +6,6 @@ If the HarnessTax plug-in has already put the report in this conversation (it do
 Remote Control is connected), show that report. Otherwise run
 `python3 "${CLAUDE_PLUGIN_ROOT}/integrations/run_harnesstax.py" report --harness claude-code --session-id "${CLAUDE_SESSION_ID}"`,
 or, if the user asked about all their sessions rather than this one,
-`python3 "${CLAUDE_PLUGIN_ROOT}/integrations/run_harnesstax.py" all`, and show its output.
+`python3 "${CLAUDE_PLUGIN_ROOT}/integrations/run_harnesstax.py" all --background`, and show its output.
 
 Show the report to the user exactly as printed, in a code block, with no commentary.
