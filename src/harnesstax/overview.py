@@ -442,8 +442,11 @@ def render(summary: dict, notes: list[str], dashboard: list[str] | None = None, 
         found = "no session with a price for its model" if summary["unpriced"] else "no session with model calls"
         return "\n".join([f"HarnessTax: {found} found.", *notes])
     # Each row is a line, as pieces of text and the role that colors them.
-    rows = [[("HarnessTax", "title"), (f" · {plural(a['sessions'], 'session')} · {date_range(a['first'], a['last'])}",
-                                        "muted")],
+    count = plural(a["sessions"], "session")
+    started = a["subagents"]["started"] - a["subagents"]["unpriced"]
+    if started and list(summary["harnesses"]) == ["MCA"]:  # each subagent has a log of its own, not in `sessions`
+        count += f" + {plural(started, 'subagent')}"
+    rows = [[("HarnessTax", "title"), (f" · {count} · {date_range(a['first'], a['last'])}", "muted")],
             [(f"{dollars(a['total'])} at API prices · {plural(a['calls'], 'model call')}", "headline")], []]
     rows += _harness_table(summary["harnesses"])
     # Where the cost goes, with a bar for each group; in color, the bar of the whole cost above it

@@ -491,6 +491,18 @@ def test_the_squads_of_real_logs_carry_their_folder_and_day(tmp_path, monkeypatc
     assert all(squad["cwd"].startswith("/w") and squad["day"] for squad in sub["squads"])
 
 
+def test_the_top_line_counts_the_subagents_of_mca_alone():
+    def top(s, *harnesses):
+        return overview.render({**s, "harnesses": {h: s["all"] for h in harnesses}}, []).splitlines()[0]
+
+    s = with_subagents({"explore": 3}, {"explore": 1}, unpriced=2)
+    assert top(s, "MCA").startswith("HarnessTax · 3 sessions + 4 subagents · ")
+    assert top(with_subagents({"explore": 1}), "MCA").startswith("HarnessTax · 3 sessions + 1 subagent · ")
+    assert top(summary({"output": 1.0}), "MCA").startswith("HarnessTax · 3 sessions · ")
+    for others in (["Claude Code"], ["Claude Code", "MCA"]):
+        assert top(s, *others).startswith("HarnessTax · 3 sessions · ")
+
+
 def test_the_squads_are_drawn_in_color_only_and_when_a_subagent_has_a_price():
     line, s = "Subagents: 3 in 1 of 3 sessions, $0.03 (<1%)", with_subagents({"Explore": 3})
     assert line in overview.render(s, [], squads=64)  # a pipe, NO_COLOR
