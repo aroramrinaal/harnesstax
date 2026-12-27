@@ -9,6 +9,8 @@ encrypted `compaction` item of the new history) and no call appears: releases th
 (`token_usage_record`) log its request by that record alone, older ones log nothing of it.
 Each subagent writes its own rollout, which names its parent thread; a forked one starts with a copy of its
 parent's records.
+A thread can go on in another rollout, rollout-<time>-<id>_<part>.jsonl, when the user goes back and edits a prompt:
+its first record says how much of the history before it keeps (`history_base`). All of them are one session.
 
 The rollout keeps the system prompt (`base_instructions`). Releases from 0.170 on also record the tool
 definitions (`additional_tools`); for older ones their size is estimated from the first call's input.
@@ -19,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections import defaultdict
 from functools import cache
 from pathlib import Path
 
@@ -61,7 +64,7 @@ def sessions() -> list[Path]:
     """Every main rollout, archived ones included, in Codex's home and in any ~/.codex* folder: some people keep
     one per account."""
     homes = {sessions_dir().parent.resolve()} | {d.resolve() for d in Path.home().glob(".codex*") if d.is_dir()}
-    return sorted(f for home in homes for f in _rollouts_of(home) if not is_subagent(f))
+    return sorted(f for home in homes for f in _rollouts_of(home) if not is_subagent(f) and first_part(f) == f)
 
 
 def _rollouts_of(home: Path) -> list[Path]:
@@ -86,21 +89,64 @@ def is_subagent(path: Path) -> bool:
     return bool(_meta(path).get("parent_thread_id"))
 
 
+def parts(path: Path) -> list[Path]:
+    """The rollouts of a rollout's thread, in order: usually it alone."""
+    own = _meta(path).get("id")
+    same = {f.name: f for f in _threads(*_place(path)).get(own, [])} if own else {}
+    return [f for _, f in sorted({**same, path.name: path}.items())]  # (a file archived twice counts once)
+
+
+def first_part(path: Path) -> Path:
+    """The rollout a thread starts in, which stands for the session."""
+    return parts(path)[0]
+
+
+def _place(path: Path) -> tuple[Path, bool]:
+    """Where a rollout is kept: its Codex home (True), or else just its folder."""
+    if len(path.parents) > 3 and path.parents[3].name == "sessions":  # sessions/YYYY/MM/DD
+        return path.parents[4], True
+    if path.parent.name == "archived_sessions":
+        return path.parent.parent, True
+    return path.parent, False
+
+
+def _beside(path: Path) -> list[Path]:
+    """The rollouts kept with this one: its Codex home's, archived or not, else its folder's."""
+    folder, home = _place(path)
+    return _rollouts_of(folder) if home else rollouts(folder)
+
+
+@cache
+def _threads(folder: Path, home: bool) -> dict[str, list[Path]]:
+    """The rollouts of a Codex home, or of another folder, by their thread's id."""
+    threads = defaultdict(list)
+    for f in _rollouts_of(folder) if home else rollouts(folder):
+        threads[_meta(f).get("id")].append(f)
+    return dict(threads)
+
+
+def _records(path: Path) -> list[dict]:
+    """The records of a thread, from all its rollouts."""
+    return [r for f in parts(path) for r in read_jsonl(f)]
+
+
 def load(path: str | Path) -> Session:
-    """Read a rollout and the rollouts of the subagents it spawned."""
-    path = Path(path)
+    """Read a thread's rollouts and those of the subagents it spawned."""
+    path = first_part(Path(path))
     meta = _meta(path)
     session = Session("Codex", str(path), meta.get("id", path.stem), [], {"main": Agent("main", "main")}, [])
     session.cwd = meta.get("cwd") or ""
-    unlogged = _load_thread(read_jsonl(path), "main", "main", session)
+    unlogged = _load_thread(_records(path), "main", "main", session)
     threads = {meta.get("id"): "main"}
     for f in _subagent_rollouts(path, threads):
+        if first_part(f) != f:  # read with the first
+            continue
         sub = _meta(f)
         agent_id = sub["id"]
         threads[agent_id] = agent_id
         kind, description = _kind(sub)
         session.agents[agent_id] = Agent(agent_id, kind, threads.get(sub.get("parent_thread_id"), "main"), description)
-        unlogged += _load_thread(read_jsonl(f), agent_id, "subagent", session)
+        unlogged += _load_thread(_records(f), agent_id, "subagent", session)
     if not session.tool_defs_logged:
         session.notes.append("This Codex release does not log its tool definitions; their size is estimated from the "
                              "first call.")
@@ -163,8 +209,14 @@ def _remote_control() -> bool:
         return False
 
 
+def read_with(path: Path) -> list[Path]:
+    """The files `load` reads with a main rollout: the rest of its thread's, and its subagents'."""
+    path = Path(path)
+    return parts(path)[1:] + subagent_logs(path)
+
+
 def subagent_logs(path: Path) -> list[Path]:
-    """The rollouts of the threads a main rollout's thread spawned, directly or not: the files `load` reads with it.
+    """The rollouts of the threads a main rollout's thread spawned, directly or not.
     Only their first lines are read, once per process, so this is cheap enough to ask of every session."""
     path = Path(path)
     return _subagent_rollouts(path, {_meta(path).get("id"): "main"})
@@ -172,14 +224,8 @@ def subagent_logs(path: Path) -> list[Path]:
 
 def _subagent_rollouts(main: Path, threads: dict[str, str]) -> list[Path]:
     """Rollouts of threads spawned (directly or not) by the main thread: written after it started, in the same tree."""
-    if len(main.parents) > 3 and main.parents[3].name == "sessions":  # sessions/YYYY/MM/DD
-        everyone = _rollouts_of(main.parents[4])
-    elif main.parent.name == "archived_sessions":  # a subagent's rollout may be archived or not
-        everyone = _rollouts_of(main.parent.parent)
-    else:
-        everyone = rollouts(main.parent)
     start = main.name[len("rollout-") :][: len("YYYY-MM-DDThh-mm-ss")]  # the time in the main rollout's name
-    candidates = sorted(f for f in everyone if f.name[len("rollout-") :] >= start and f != main)
+    candidates = sorted(f for f in _beside(main) if f.name[len("rollout-") :] >= start and f != main)
     metas = {}  # the subagents' rollouts among them, and their first records
     for f in candidates:
         meta = _meta(f)
@@ -225,8 +271,19 @@ def _load_thread(rows: list[dict], agent: str, role: str, session: Session) -> i
     last_total = None if meta.get("forked_from_id") else {}
     unlogged = 0  # remote compactions whose request has no usage in the log
     start = _own_start(rows, meta)
+    sizes: dict[int, int] = {}  # the length of the context before each record, by its number in the thread
     for i, r in enumerate(rows):
         kind, p = r.get("type"), r.get("payload") or {}
+        if i and kind == "session_meta" and p.get("id") == meta.get("id") and i >= start:
+            # The thread goes on in another rollout, from an earlier point of its history. Its totals start over.
+            for cut_short in (c for c in (ended, call) if c is not None):
+                cut_short.response.clear()
+            context.cut(min(sizes.get((p.get("history_base") or {}).get("end_ordinal_exclusive"), 0),
+                            len(context.items)))
+            call = ended = closed = record = None
+            last_total = {}
+        if isinstance(r.get("ordinal"), int):
+            sizes[r["ordinal"]] = len(context.items)
         copied = i < start  # history the thread starts from
         quiet = kind in QUIET
         if call is not None and (kind == "compacted" or kind == "event_msg" and p.get("type") in TURN_EVENTS):

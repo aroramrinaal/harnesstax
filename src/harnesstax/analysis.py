@@ -42,6 +42,7 @@ def analyze(session: Session, result: Split) -> dict:
         "growth": _growth(session, result),
         "subagents": _subagents(session, result, total),
         "compactions": session.compactions,
+        "copied": session.copied,
         "days": _days(session, result),
         "unpriced": sorted(m for m in result.unpriced if m),
         "notes": session.notes + _usage_notes(session, result),

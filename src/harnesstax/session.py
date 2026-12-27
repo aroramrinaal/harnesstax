@@ -147,6 +147,7 @@ class Session:
     agents: dict[str, Agent]
     tool_calls: list[ToolCall]
     compactions: int = 0
+    copied: int = 0  # model calls in the log that are copies of an earlier session's, and counted there
     cwd: str = ""  # the folder the session ran in
     tool_defs_logged: bool = False  # True when the log records each tool definition
     notes: list[str] = field(default_factory=list)  # what the log does not record

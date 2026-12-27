@@ -260,7 +260,7 @@ def test_each_harness_row_adds_up_and_the_models_with_no_price_are_named(tmp_pat
         shares = row.split()[-4:]
         assert sum(int(s.rstrip("%")) for s in shares if s != "<1%") == 100, row
     assert "No price for my-model: 1 session left out." in " ".join(text.split())
-    assert "\nSubagents: 2 in 2 of 3 sessions, <$0.01 (8%)\n" in text
+    assert "\nSubagents: 2 in 2 of 3 sessions, <$0.01 (7%)\n" in text
 
 
 def test_shares_in_whole_percents_add_up():

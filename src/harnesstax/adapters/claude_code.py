@@ -8,6 +8,9 @@ What the log keeps of the prefix depends on the release:
 - request shapes (`api-request-shape`): every tool definition and the system prompt;
 - prompt snapshots (`prompt_snapshot` attachments): the system prompt, and in newer releases the tool definitions;
 - neither: the prefix is estimated as one piece, from the first call's input.
+
+A session branched off another starts with a copy of its entries, which keep their uuids. Those calls were billed once:
+they count in the first session that holds them, and are only context in the others.
 """
 
 from __future__ import annotations
@@ -15,10 +18,12 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections import defaultdict
+from functools import cache
 from pathlib import Path
 
 from .. import prices
-from ..formatting import dollars
+from ..formatting import dollars, plural
 from ..session import Agent, Call, Item, Session, ToolCall, Usage
 from . import Interned, canonical, chars, label, read_json, read_jsonl
 
@@ -61,6 +66,57 @@ def sessions() -> list[Path]:
     return sorted(f for root in roots for f in (root / "projects").glob("*/*.jsonl"))
 
 
+def copied_from(path: Path) -> list[Path]:
+    """The earlier session logs that this one starts with a copy of: they hold its first response, and began before
+    it. Claude Code keeps a project's logs in one folder, and a branch may go on in another project."""
+    path = path.absolute()
+    projects = path.parent.parent
+    family = _families(projects, "*/*.jsonl") if projects.name == "projects" else _families(path.parent, "*.jsonl")
+    logs = family.get(_opening(path)[1], [])
+    return logs[: logs.index(path)] if path in logs else []
+
+
+@cache
+def _families(folder: Path, pattern: str) -> dict[str, list[Path]]:
+    """The session logs of a folder by their first response, the one that holds the originals first."""
+    families = defaultdict(list)
+    for log in folder.glob(pattern):
+        response = _opening(log)[1]
+        if response:
+            families[response].append(log)
+    return {r: sorted(logs, key=lambda f: (_opening(f)[0], f)) for r, logs in families.items()}
+
+
+@cache
+def _opening(path: Path) -> tuple[tuple[str, bool], str]:
+    """How a log starts: when it began, with whether it is a plain copy (its entries name another session); and its
+    first response, as its uuid and content, or "". Logs that share that response hold copies of one another's entries: the one that
+    began first has the originals."""
+    began, plain, response = "", False, ""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(row, dict):
+                    continue
+                began = began or row.get("timestamp") or ""
+                if _is_response(row) and row.get("uuid"):
+                    response = f"{row['uuid']} {json.dumps(row['message'], sort_keys=True)}"
+                    plain = row.get("sessionId", path.stem) != path.stem
+                    break
+    except OSError:
+        pass
+    return (began, plain), response
+
+
+def _is_response(row: dict) -> bool:
+    """Whether an entry is the model's: Claude Code writes some of its own in the same form."""
+    return row.get("type") == "assistant" and (row.get("message") or {}).get("model") != "<synthetic>"
+
+
 def load(path: str | Path) -> Session:
     """Read a session log and its subagents' logs."""
     path = Path(path)
@@ -68,7 +124,8 @@ def load(path: str | Path) -> Session:
     prefixes = _Prefixes()
     rows = read_jsonl(path)
     session.cwd = next((r["cwd"] for r in rows if r.get("cwd")), "")
-    _load_agent(rows, "main", "main", session, prefixes)
+    copied = {r["uuid"] for f in copied_from(path) for r in read_jsonl(f) if r.get("uuid")}
+    _load_agent(rows, "main", "main", session, prefixes, copied)
     for f in sorted((path.parent / path.stem / "subagents").rglob("agent-*.jsonl")):
         agent_id = f.name[len("agent-") : -len(".jsonl")]
         meta = read_json(f.with_name(f"agent-{agent_id}.meta.json"))
@@ -79,7 +136,7 @@ def load(path: str | Path) -> Session:
     session.tool_defs_logged = prefixes.tools_logged
     side = ("Claude Code does not log the usage of its own side requests (compaction summaries, session titles, web "
             "searches), so the total is below the bill")
-    tally = _tally(rows, session)
+    tally = None if session.copied else _tally(rows, session)
     if tally is None:
         session.notes.append(f"{side}: by a few percent in a session without compactions, by more in one that "
                              "compacts often.")
@@ -89,6 +146,9 @@ def load(path: str | Path) -> Session:
     if not prefixes.tools_logged:
         what = "tool definitions" if prefixes.system_logged else "system prompt and tool definitions"
         session.notes.append(f"This log does not keep the {what}; their size is estimated from the first call.")
+    if session.copied:
+        session.notes.append(f"This session starts with a copy of an earlier one: {plural(session.copied, 'model call')} "
+                             "counted there, not here.")
     return session
 
 
@@ -124,8 +184,10 @@ def _cost(call: Call) -> float:
             + u.cache_write_long * p.cache_write_long + u.output * p.output) / 1e6
 
 
-def _load_agent(rows: list[dict], agent: str, role: str, session: Session, prefixes: _Prefixes) -> None:
-    """Add one agent's calls. Each call's input is the chain of entries leading to it, from the last compaction."""
+def _load_agent(rows: list[dict], agent: str, role: str, session: Session, prefixes: _Prefixes,
+                copied: set[str] = frozenset()) -> None:
+    """Add one agent's calls. Each call's input is the chain of entries leading to it, from the last compaction. The
+    entries in `copied` (uuids) are another session's: context, but not calls or compactions of this one."""
     # What the log keeps of the requests' prefixes: each shape (tool definitions and system prompt) by its hash, the
     # shape each request sent, when each shape was recorded, and the prompt snapshots.
     shapes = {r["shapeHash"]: r["shape"] for r in rows if r.get("type") == "api-request-shape"}
@@ -136,11 +198,15 @@ def _load_agent(rows: list[dict], agent: str, role: str, session: Session, prefi
                        if r.get("type") == "attachment" and r["attachment"].get("type") == "prompt_snapshot")
     rendered = any("rendered" in r for r in rows if r.get("type") == "attachment")
     entries = {r["uuid"]: r for r in rows if r.get("uuid") and not (agent == "main" and r.get("isSidechain"))}
-    session.compactions += sum(1 for r in entries.values() if r.get("subtype") == "compact_boundary")
-    items, requests = _entry_items(entries, agent, session, rendered)
+    session.compactions += sum(1 for u, r in entries.items()
+                               if r.get("subtype") == "compact_boundary" and u not in copied)
+    items, requests = _entry_items(entries, agent, session, rendered, copied)
     chain = _Chain(entries, items)
     for blocks in sorted(requests.values(), key=lambda b: b[0].get("timestamp", "")):  # each request, in time order
         first = blocks[0]
+        if first["uuid"] in copied:
+            session.copied += 1
+            continue
         keep, new = chain.move(first.get("parentUuid"))  # the request sent the chain that leads to its response
         key = request_shape.get(first.get("requestRef")) or _nearest(shape_times, first)
         shape = shapes.get(key)
@@ -188,8 +254,8 @@ class _Chain:
         return self.counts[same], new
 
 
-def _entry_items(entries: dict[str, dict], agent: str, session: Session,
-                 rendered: bool) -> tuple[dict[str, list[Item]], dict[str, list[dict]]]:
+def _entry_items(entries: dict[str, dict], agent: str, session: Session, rendered: bool,
+                 copied: set[str]) -> tuple[dict[str, list[Item]], dict[str, list[dict]]]:
     """The items each entry adds to the conversation, and the entries of each request's response (Claude Code
     writes an entry per content block). Responses go first, so that tool results can name the call they answer."""
     items: dict[str, list[Item]] = {}
@@ -197,8 +263,9 @@ def _entry_items(entries: dict[str, dict], agent: str, session: Session,
     requests: dict[str, list[dict]] = {}
     for r in sorted(entries.values(), key=lambda r: r.get("type") != "assistant"):
         kind = r.get("type")
-        if kind == "assistant" and r["message"].get("model") != "<synthetic>":
-            items[r["uuid"]] = list(_response_items(r["message"], agent, tools, session))
+        if _is_response(r):
+            calls = [] if r["uuid"] in copied else session.tool_calls
+            items[r["uuid"]] = list(_response_items(r["message"], agent, tools, calls))
             requests.setdefault(r.get("requestId") or r["message"].get("id"), []).append(r)
         elif kind == "user":
             items[r["uuid"]] = list(_user_items(r, tools, from_agent=agent != "main"))
@@ -252,8 +319,8 @@ def _usage(message: dict) -> Usage:
     return usage
 
 
-def _response_items(message: dict, agent: str, tools: dict[str, ToolCall], session: Session):
-    """The items of a response, one per content block; each tool call also goes into `tools` and the session."""
+def _response_items(message: dict, agent: str, tools: dict[str, ToolCall], calls: list[ToolCall]):
+    """The items of a response, one per content block; each tool call also goes into `tools` and `calls`."""
     for block in message.get("content") or []:
         kind = block.get("type")
         if kind in ("thinking", "redacted_thinking"):
@@ -264,7 +331,7 @@ def _response_items(message: dict, agent: str, tools: dict[str, ToolCall], sessi
             args = block.get("input") or {}
             call = ToolCall(agent, block.get("name", ""), canonical(args), label(args))
             tools[block.get("id")] = call
-            session.tool_calls.append(call)
+            calls.append(call)
             call.request = Item("response", len(json.dumps(args, ensure_ascii=False)), call.name, call.label)
             yield call.request
         else:  # server tool calls and their results

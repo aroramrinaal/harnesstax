@@ -12,6 +12,7 @@ from .session import LABELS
 
 TITLES = ("Where the cost goes", "First request", "Tools", "Context growth", "Subagents", "Calls by role", "Notes")
 NO_CALLS = "HarnessTax: this session has no model calls yet."
+ALL_COPIED = "HarnessTax: this session only holds a copy of an earlier one's model calls, which are counted there."
 
 # The groups in the order "Where the cost goes" lists them, and the title of a group whose parts are listed under
 # it (None: each part on its own). The table is the overview's (formatting.parts_table), with its bars.
@@ -45,7 +46,8 @@ def render(r: dict, theme: str | None = None, body: bool = False) -> str:
     group's color with a theme, in plain blocks without one, and none in HTML. In color, a bar of the whole cost,
     split into the groups, stands above it."""
     if not calls(r):
-        return NO_CALLS  # a harness writes its log before the first call
+        # (A harness writes its log before the first call.)
+        return ALL_COPIED if r.get("copied") else NO_CALLS
     money = dollars if r["unit"] == "$" else _tokens
     colored = theme not in (None, "html")  # in a terminal's colors
     table = parts_table(_parts(r), r["total"], money, bars=theme != "html", split=colored)

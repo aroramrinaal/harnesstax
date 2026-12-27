@@ -49,9 +49,9 @@ def read_with(harness: str, path: Path) -> list[Path]:
     """The files besides the log that its report reads: a session's subagent logs, its database (Antigravity),
     and what the Pi extension recorded of the session's prompts."""
     if harness == "claude-code":
-        return sorted((path.parent / path.stem / "subagents").rglob("agent-*"))
+        return sorted((path.parent / path.stem / "subagents").rglob("agent-*")) + claude_code.copied_from(path)
     if harness == "codex":
-        return codex.subagent_logs(path)
+        return codex.read_with(path)
     if harness == "pi":
         shapes = pi.shapes_file(path.stem.split("_", 1)[-1])
         return [shapes] if shapes.exists() else []
@@ -102,7 +102,8 @@ def latest(harness: str | None = None) -> Path | None:
         found += [f for f in claude_code.sessions() if f.parent.name == project]
     if harness in (None, "codex"):
         newest = sorted(_codex_rollouts(), key=_mtime, reverse=True)[:codex.RECENT]
-        found += [f for f in newest if codex._meta(f).get("cwd") == cwd and not codex.is_subagent(f)][:1]
+        found += [codex.first_part(f) for f in newest
+                  if codex._meta(f).get("cwd") == cwd and not codex.is_subagent(f)][:1]
     if harness in (None, "pi"):
         newest_pi = pi.find(cwd)  # Pi's find already looks where `all` does
         if newest_pi:
@@ -131,7 +132,8 @@ def find_id(session_id: str, harness: str | None = None) -> list[Path]:
             continue
         for f in files():
             sid = _session_id(harness_name, f)
-            if not sid.lower().startswith(wanted) or (harness_name == "codex" and codex.is_subagent(f)):
+            if not sid.lower().startswith(wanted) or (harness_name == "codex"
+                                                      and (codex.is_subagent(f) or codex.first_part(f) != f)):
                 continue
             key = (harness_name, sid)
             if key not in found or _mtime(f) > _mtime(found[key]):
@@ -190,7 +192,7 @@ def everywhere(folders: list[Path] | None = None, harness: str | None = None) ->
             except OSError:  # a broken link, say: overview.collect reports it as a log it could not read
                 adapter = claude_code
             if ((adapter is claude_code and "subagents" in f.parts)
-                    or (adapter is codex and codex.is_subagent(f))
+                    or (adapter is codex and (codex.is_subagent(f) or codex.first_part(f) != f))
                     or (adapter is mca and mca.is_subagent(f))
                     or (adapter is antigravity and (not antigravity.is_transcript(f) or antigravity.is_subagent(f)))):
                 continue
