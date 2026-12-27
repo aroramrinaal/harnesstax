@@ -1,8 +1,8 @@
-"""The dashboard: one self-contained offline HTML page over every session on this host.
+"""The dashboard: one self-contained offline HTML page over every session or a single session.
 
 The React + TypeScript UI lives in `src/dashboard-ui/` and is bundled by esbuild into
-`src/harnesstax/dashboard_assets/bundle.{js,css}`. This module serializes the session summary and
-per-session reports as XSS-safe JSON and embeds them alongside the compiled bundle into a single
+`src/harnesstax/dashboard_assets/bundle.{js,css}`. This module serializes the session summary or
+single-session report as XSS-safe JSON and embeds it alongside the compiled bundle into a single
 HTML file with zero runtime network or Node.js dependencies.
 """
 
@@ -39,34 +39,10 @@ def _safe_json(data: object) -> str:
     )
 
 
-def write(summary: dict, reports: list[dict], path: Path, notes: list[str], where: str = "on this host") -> Path:
-    """Write the dashboard to `path`, and return it. Written to a sibling temp file first and swapped
-    atomically with owner-only permissions (`0o600`)."""
-    if path.parent == prices.home():
-        prices.private_home()
-    else:
-        path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_name(f".{path.name}.{os.getpid()}.part")
-    with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8",
-                   errors="replace") as f:
-        f.write(page(summary, reports, notes, where))
-    os.replace(part, path)
-    return path
-
-
-def page(summary: dict, reports: list[dict], notes: list[str], where: str = "on this host") -> str:
-    """Render the self-contained single-file React dashboard HTML."""
+def _render_html(payload: dict, title: str = "HarnessTax") -> str:
+    """Wrap `payload` and the compiled offline bundle into one self-contained HTML page."""
     css, js = _assets()
-    now = datetime.now()
-    payload = {
-        "summary": summary,
-        "reports": {r["path"]: r for r in reports},
-        "notes": list(notes),
-        "where": where,
-        "made": f"{now:%b} {now.day}, {now.year} at {now:%H:%M}",
-    }
     data_json = _safe_json(payload)
-    # Escape any closing script tag inside the minified JS bundle just in case.
     safe_js = js.replace("</script>", "<\\/script>")
     return (
         "<!doctype html>\n"
@@ -74,7 +50,7 @@ def page(summary: dict, reports: list[dict], notes: list[str], where: str = "on 
         "<head>\n"
         '<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        "<title>HarnessTax</title>\n"
+        f"<title>{title}</title>\n"
         f"<style>\n{css}\n</style>\n"
         "</head>\n"
         "<body>\n"
@@ -84,3 +60,52 @@ def page(summary: dict, reports: list[dict], notes: list[str], where: str = "on 
         "</body>\n"
         "</html>\n"
     )
+
+
+def _atomic_write(html_text: str, path: Path) -> Path:
+    """Write `html_text` to `path` atomically with owner-only permissions (`0o600`)."""
+    if path.parent == prices.home():
+        prices.private_home()
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(f".{path.name}.{os.getpid()}.part")
+    with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8",
+                   errors="replace") as f:
+        f.write(html_text)
+    os.replace(part, path)
+    return path
+
+
+def write(summary: dict, reports: list[dict], path: Path, notes: list[str], where: str = "on this host") -> Path:
+    """Write the multi-session dashboard to `path`, and return it."""
+    return _atomic_write(page(summary, reports, notes, where), path)
+
+
+def page(summary: dict, reports: list[dict], notes: list[str], where: str = "on this host") -> str:
+    """Render the self-contained single-file multi-session React dashboard HTML."""
+    now = datetime.now()
+    payload = {
+        "mode": "overview",
+        "summary": summary,
+        "reports": {r["path"]: r for r in reports},
+        "notes": list(notes),
+        "where": where,
+        "made": f"{now:%b} {now.day}, {now.year} at {now:%H:%M}",
+    }
+    return _render_html(payload, "HarnessTax")
+
+
+def write_session(report: dict, path: Path) -> Path:
+    """Write a dedicated single-session dashboard to `path`, and return it."""
+    return _atomic_write(session_page(report), path)
+
+
+def session_page(report: dict) -> str:
+    """Render the self-contained single-file Single-Session React UI HTML."""
+    now = datetime.now()
+    payload = {
+        "mode": "session",
+        "report": report,
+        "made": f"{now:%b} {now.day}, {now.year} at {now:%H:%M}",
+    }
+    return _render_html(payload, "HarnessTax")

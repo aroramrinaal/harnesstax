@@ -146,6 +146,7 @@ export interface SessionReportData {
     cost: number;
     share: number;
     by_type: Record<string, SubagentTypeRow>;
+    runs?: SubagentRunRow[];
     repeated_tool_calls: number;
     repeated_output_cost: number;
     repeat_examples: string[];
@@ -158,6 +159,23 @@ export interface SessionReportData {
   notes: string[];
 }
 
+export interface SubagentRunRow {
+  id: string;
+  type: string;
+  parent: string;
+  description: string;
+  models: string[];
+  calls: number;
+  tool_calls: number;
+  cost: number;
+  share: number;
+  unpriced: number;
+  groups: Record<string, number>;
+  parts: PartRow[];
+  growth: NonNullable<SessionReportData["growth"]> | null;
+  top_tools: { name: string; calls: number; cost: number }[];
+}
+
 export interface DashboardSummary {
   all: HarnessSum;
   harnesses: Record<string, HarnessSum>;
@@ -165,13 +183,22 @@ export interface DashboardSummary {
   unpriced_models: string[];
 }
 
-export interface DashboardPayload {
+export interface OverviewPayload {
+  mode?: "overview";
   summary: DashboardSummary;
   reports: Record<string, SessionReportData>;
   notes: string[];
   where: string;
   made: string;
 }
+
+export interface SingleSessionPayload {
+  mode: "session";
+  report: SessionReportData;
+  made: string;
+}
+
+export type DashboardPayload = OverviewPayload | SingleSessionPayload;
 
 export interface HarnessChoice {
   key: string;

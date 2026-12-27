@@ -64,3 +64,18 @@ def test_write_creates_owner_only_file_atomically(tmp_path):
     if sys.platform != "win32":
         assert stat.S_IMODE(os.stat(out).st_mode) == 0o600
     assert _extract_payload(out.read_text())["summary"]["all"]["sessions"] == 3
+
+
+def test_single_session_page_embeds_session_mode_report_and_credits(tmp_path):
+    _, reports, _ = _built(tmp_path)
+    rep = reports[0]
+    out = tmp_path / "one.html"
+    written = dashboard.write_session(rep, out)
+    assert written == out and out.is_file()
+    html_page = out.read_text()
+    assert html_page.startswith("<!doctype html>")
+    assert "HarnessTax authors" in html_page
+    payload = _extract_payload(html_page)
+    assert payload["mode"] == "session"
+    assert payload["report"]["session"] == rep["session"]
+    assert payload["report"]["total"] == rep["total"]

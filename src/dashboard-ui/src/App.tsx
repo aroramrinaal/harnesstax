@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { dollars, harnessId } from "./format";
-import { harnessColor, type DashboardPayload, type GroupKey, type HarnessChoice } from "./types";
+import { harnessColor, type DashboardPayload, type GroupKey, type HarnessChoice, type OverviewPayload } from "./types";
 import { CostBreakdown } from "./components/CostBreakdown";
 import { Dropdown } from "./components/Dropdown";
 import { Footer } from "./components/Footer";
@@ -9,6 +9,7 @@ import { NotesSection } from "./components/NotesSection";
 import { SectionDock, type DockSection } from "./components/SectionDock";
 import { SegmentedSwitch } from "./components/SegmentedSwitch";
 import { SessionsSection } from "./components/SessionsSection";
+import { SingleSessionView } from "./components/SingleSessionView";
 import { SubagentsSection } from "./components/SubagentsSection";
 import { TimelineSection } from "./components/TimelineSection";
 import { ToolsSection } from "./components/ToolsSection";
@@ -18,6 +19,13 @@ interface AppProps {
 }
 
 export function App({ data }: AppProps) {
+  if (data.mode === "session") {
+    return <SingleSessionView report={data.report} made={data.made} />;
+  }
+  return <OverviewDashboard data={data} />;
+}
+
+function OverviewDashboard({ data }: { data: OverviewPayload }) {
   const harnesses: HarnessChoice[] = useMemo(
     () =>
       Object.entries(data.summary.harnesses).map(([name, sum]) => ({

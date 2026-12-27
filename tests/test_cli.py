@@ -840,3 +840,31 @@ def test_all_harness_flag_filters_sessions_and_dashboard_payload(computer, capsy
     payload = json.loads(match.group(1))
     assert list(payload["summary"]["harnesses"]) == ["Pi"]
     assert payload["summary"]["all"]["sessions"] == 1
+
+
+def test_single_session_report_supports_out_and_open_foreground_ui(computer, capsys, monkeypatch):
+    from make_logs import pi_reply, pi_usage, write
+
+    log = write(computer / "pi-one.jsonl", [
+        {"type": "session", "id": "pi-one", "timestamp": "2026-01-01T00:00:00Z", "cwd": "/w"},
+        {"type": "message", "id": "e1", "parentId": None, "timestamp": "2026-01-01T00:00:00Z",
+         "message": {"role": "user", "content": "hi"}},
+        pi_reply("e2", "e1", "ok", pi_usage(1000)),
+    ])
+    out = computer / "one-session.html"
+    assert cli.main([str(log), "--out", str(out), "--no-link"]) == 0
+    printed = capsys.readouterr().out
+    assert "Session UI" in printed and f"File: {out}" in printed
+    match = re.search(r'<script id="harnesstax-data" type="application/json">(.*?)</script>', out.read_text(), re.S)
+    assert match is not None
+    payload = json.loads(match.group(1))
+    assert payload["mode"] == "session" and payload["report"]["session"] == "pi-one"
+
+    started, opened, served = [], [], []
+    monkeypatch.setattr(cli, "_start_server", lambda port, path: started.append((port, path)) or types.SimpleNamespace(server_port=4829))
+    monkeypatch.setattr(cli, "_open", lambda url: opened.append(url) or True)
+    monkeypatch.setattr(cli, "_serve_foreground", lambda server: served.append(server.server_port))
+    assert cli.main([str(log), "--open", "--port", "4829"]) == 0
+    assert started == [(4829, prices.home() / "session.html")]
+    assert opened == ["http://127.0.0.1:4829/"]
+    assert served == [4829]

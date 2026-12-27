@@ -160,7 +160,7 @@ export function SessionModal({
                   <div
                     key={g.key}
                     className={`mseg ${g.key}${hoveredGroup === g.key ? " on" : ""}`}
-                    style={{ flexGrow: v, flexBasis: 0 }}
+                    style={{ flexGrow: share * 100, flexBasis: 0 }}
                     onPointerEnter={() => setHoveredGroup(g.key)}
                   >
                     {share >= 0.1 ? percent(share) : ""}
@@ -288,9 +288,9 @@ export function SessionModal({
                     <span className="mono-main truncate" title={t.name}>{toolLabel(t.name)}</span>
                     <span className="bar-track" aria-hidden="true">
                       <span className="bar-stack" style={{ width: `${Math.max(1.5, (t.cost / maxToolCost) * 100)}%` }}>
-                        {t.definition_cost > 0 && <i className="prefix" style={{ flexGrow: t.definition_cost, flexBasis: 0 }} />}
-                        {t.calls_cost > 0 && <i className="output" style={{ flexGrow: t.calls_cost, flexBasis: 0 }} />}
-                        {t.outputs_cost > 0 && <i className="context" style={{ flexGrow: t.outputs_cost, flexBasis: 0 }} />}
+                        {t.definition_cost > 0 && <i className="prefix" style={{ flexGrow: (t.definition_cost / Math.max(1e-9, t.cost)) * 100, flexBasis: 0 }} />}
+                        {t.calls_cost > 0 && <i className="output" style={{ flexGrow: (t.calls_cost / Math.max(1e-9, t.cost)) * 100, flexBasis: 0 }} />}
+                        {t.outputs_cost > 0 && <i className="context" style={{ flexGrow: (t.outputs_cost / Math.max(1e-9, t.cost)) * 100, flexBasis: 0 }} />}
                       </span>
                     </span>
                     <span className="mono-dim right">{t.calls}×</span>

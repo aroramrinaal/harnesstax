@@ -188,8 +188,8 @@ export function HeroOverview({
                 <div className="hcard-bar" aria-hidden="true">
                   {GROUPS.map((g) => {
                     const v = h.sum.groups[g.key] ?? 0;
-                    if (v <= 0) return null;
-                    return <i key={g.key} className={g.key} style={{ flexGrow: v, flexBasis: 0 }} />;
+                    if (v <= 0 || h.sum.total <= 0) return null;
+                    return <i key={g.key} className={g.key} style={{ flexGrow: (v / h.sum.total) * 100, flexBasis: 0 }} />;
                   })}
                 </div>
 

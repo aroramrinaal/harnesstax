@@ -149,14 +149,26 @@ def _report_parser() -> argparse.ArgumentParser:
                    "a report's first line shows it")
     p.add_argument("--json", action="store_true", help="print the report as JSON")
     p.add_argument("--save", action="store_true", help=f"also save it in {reports_dir()}")
+    p.add_argument("--open", action="store_true", help="open a dedicated single-session web UI in a browser")
+    p.add_argument("--port", type=int, metavar="PORT", help=f"port for the single-session web UI server (default: "
+                   f"{serve.PORT}, or any free port)")
+    p.add_argument("--out", type=Path, metavar="FILE", help="write the single-session web UI HTML to FILE")
+    p.add_argument("--no-link", action="store_true", help="with --out/--open: only write the HTML file, no server")
     p.add_argument("--tty", action="store_true", help=argparse.SUPPRESS)  # print to the terminal (used after /exit)
     p.add_argument("--after", type=int, help=argparse.SUPPRESS)  # with --tty: print once this process has exited
     return p
 
 
 def _report_command(argv: list[str]) -> int:
-    """`harnesstax report`: one session's report, as text or JSON."""
+    """`harnesstax report`: one session's report, as text, JSON, or a dedicated single-session web UI."""
     args = _report_parser().parse_args(argv)
+    if args.port is not None and not (0 <= args.port <= 65535):
+        raise Problem(f"invalid port: {args.port}. Give a number between 0 and 65535.")
+    if args.out:
+        try:
+            args.out = args.out.absolute()
+        except OSError:
+            raise Problem("the folder you are in no longer exists: give --out a full path.") from None
     path = _session_path(args)
     result = report(path, args.harness)
     if not calls(result):
@@ -171,8 +183,29 @@ def _report_command(argv: list[str]) -> int:
         text = render(result, theme=_printed_theme(result["harness"] == "Claude Code"))
     if args.tty:
         _to_terminal(text, args.after)
-    else:
-        print(text)
+        return 0
+    print(text, flush=True)
+
+    wants_ui = bool(args.open or args.port is not None or args.out is not None)
+    if not wants_ui:
+        return 0
+    if not calls(result):
+        return 0
+
+    html_path = dashboard.write_session(result, args.out or (prices.home() / "session.html"))
+    remote = _seen_remotely()
+    wants_server = not args.no_link and remote != "cloud" and (args.out is None or args.port is not None or args.open)
+    server = _start_server(args.port, html_path) if wants_server else None
+    url = f"http://127.0.0.1:{server.server_port}/" if server is not None else None
+    lines = serve.describe(html_path, url, remote=remote, foreground=server is not None)
+    if url and sys.stdout.isatty() and _hyperlinks():
+        lines = [line.replace(url, _hyperlink(url)) if line.startswith("Link: ") else line for line in lines]
+    print("\nSession UI\n" + "\n".join(f"  {line}" for line in lines), flush=True)
+    if args.open and not _open(url or html_path.resolve().as_uri()):
+        where = "the link above in your own browser" if url else "the file above in a browser"
+        print(f"No browser could start on this host. Open {where}.", flush=True)
+    if server is not None:
+        _serve_foreground(server)
     return 0
 
 

@@ -157,7 +157,7 @@ export function SessionsSection({ rows, reports, showHarnessCol }: SessionsSecti
                     GROUPS.map((g) => {
                       const v = row.groups[g.key] ?? 0;
                       if (v / row.total < 0.015) return null;
-                      return <i key={g.key} className={g.key} style={{ flexGrow: v, flexBasis: 0 }} />;
+                      return <i key={g.key} className={g.key} style={{ flexGrow: (v / row.total) * 100, flexBasis: 0 }} />;
                     })}
                 </span>
                 <span className="s-cost mono-strong right">{dollars(row.total)}</span>

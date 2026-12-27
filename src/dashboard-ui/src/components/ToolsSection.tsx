@@ -98,13 +98,13 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
                 <span className="bar-track" aria-hidden="true">
                   <span className="bar-stack" style={{ width: `${relWidth}%` }}>
                     {t.definition_cost > 0 && (
-                      <i className={unused ? "waste" : "prefix"} style={{ flexGrow: t.definition_cost, flexBasis: 0 }} />
+                      <i className={unused ? "waste" : "prefix"} style={{ flexGrow: (t.definition_cost / Math.max(1e-9, t.cost)) * 100, flexBasis: 0 }} />
                     )}
                     {t.calls_cost > 0 && (
-                      <i className="output" style={{ flexGrow: t.calls_cost, flexBasis: 0 }} />
+                      <i className="output" style={{ flexGrow: (t.calls_cost / Math.max(1e-9, t.cost)) * 100, flexBasis: 0 }} />
                     )}
                     {t.outputs_cost > 0 && (
-                      <i className="context" style={{ flexGrow: t.outputs_cost, flexBasis: 0 }} />
+                      <i className="context" style={{ flexGrow: (t.outputs_cost / Math.max(1e-9, t.cost)) * 100, flexBasis: 0 }} />
                     )}
                   </span>
                 </span>

@@ -1287,6 +1287,285 @@ svg.columns {
   grid-template-columns: minmax(120px, 220px) minmax(0, 1fr) 64px 72px 84px;
 }
 
+.subagents-row.sub-indent > :first-child {
+  padding-left: 16px;
+}
+
+/* Single-session view layout (Autopsy masthead, Context Ramp, Ribbon, Dual Blueprint) */
+
+.session-top-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.autopsy-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(20px, 3vw, 32px);
+  align-items: stretch;
+}
+
+.autopsy-hero.solo {
+  grid-template-columns: 1fr;
+}
+
+.autopsy-lead {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+
+.session-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.session-cwd {
+  font: 400 12.5px / 1.4 var(--mono);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.role-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Context Snowball Ramp SVG card */
+
+.ramp-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--edge);
+  background: var(--plot);
+  min-width: 0;
+}
+
+.ramp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ramp-title {
+  font: 500 12px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+
+.ramp-mult {
+  font: 500 22px / 1 var(--display);
+  color: var(--context);
+  font-variant-numeric: tabular-nums;
+}
+
+.ramp-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.ramp-base {
+  stroke: rgba(77, 107, 254, 0.4);
+  stroke-width: 1;
+}
+
+.ramp-pin {
+  fill: var(--prefix);
+  font: 500 10.5px var(--mono);
+}
+
+.ramp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font: 400 12px var(--mono);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ramp-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ramp-foot b {
+  font-weight: 600;
+  color: var(--ink-bright);
+}
+
+/* Surgical cost ribbon */
+
+.ribbon-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: clamp(22px, 3vw, 30px);
+}
+
+.ribbon-bar {
+  display: flex;
+  gap: 2px;
+  height: 24px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #141414;
+}
+
+.ribbon-seg {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  min-width: 3px;
+  font: 600 11px var(--mono);
+  color: #000000;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: default;
+  transition: opacity 0.14s ease-out;
+}
+
+.ribbon-seg.prefix,
+.ribbon-seg.other {
+  color: #ffffff;
+}
+
+.ribbon-bar.dim .ribbon-seg:not(.on) {
+  opacity: 0.24;
+}
+
+.readout-item.interactive {
+  cursor: default;
+}
+
+/* Side-by-side blueprint grid */
+
+.dual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 32px);
+  align-items: start;
+}
+
+.dual-grid.single {
+  grid-template-columns: 1fr;
+}
+
+.dual-col {
+  min-width: 0;
+}
+
+.sends-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid rgba(217, 119, 87, 0.35);
+  background: rgba(217, 119, 87, 0.12);
+  font: 500 11.5px var(--mono);
+  color: var(--context);
+  font-variant-numeric: tabular-nums;
+}
+
+.session-tools-table .tk-thead,
+.session-tools-row {
+  grid-template-columns: 32px minmax(0, 1.4fr) minmax(0, 2fr) 72px 88px;
+}
+
+.outputs-table .tk-thead,
+.outputs-row {
+  grid-template-columns: minmax(0, 1fr) 90px 72px 88px;
+}
+
+.subruns-table {
+  margin-top: 14px;
+}
+
+.subruns-table .tk-thead,
+.subrun-row {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 92px 68px 56px 76px 18px;
+}
+
+.subrun-row {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.subrun-row:hover .s-arrow {
+  color: var(--ink-bright);
+  transform: translateX(2px);
+}
+
+.subrun-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.subrun-desc {
+  font: 500 13.5px var(--sans);
+  color: var(--ink-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .autopsy-hero,
+  .dual-grid {
+    grid-template-columns: 1fr;
+  }
+  .subruns-table .tk-thead,
+  .subrun-row {
+    grid-template-columns: minmax(0, 1.4fr) 88px 64px 76px 18px;
+  }
+  .subruns-table .tk-thead > :nth-child(2),
+  .subrun-row > :nth-child(2),
+  .subruns-table .tk-thead > :nth-child(5),
+  .subrun-row > :nth-child(5) {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .session-tools-row {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 8px 10px;
+    padding: 12px;
+  }
+  .session-tools-row .rank { grid-column: 1; grid-row: 1; }
+  .session-tools-row .tool-name { grid-column: 2; grid-row: 1; }
+  .session-tools-row .mono-strong { grid-column: 3; grid-row: 1; }
+  .session-tools-row .bar-track { grid-column: 2 / 4; grid-row: 2; height: 6px; }
+  .session-tools-row > :nth-child(4) { display: none; }
+
+  .outputs-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 6px 10px;
+    padding: 12px;
+  }
+  .outputs-row .output-label { grid-column: 1 / -1; grid-row: 1; white-space: normal; overflow-wrap: anywhere; }
+  .outputs-row > :nth-child(2) { grid-column: 1; grid-row: 2; text-align: left; }
+  .outputs-row > :nth-child(3) { display: none; }
+  .outputs-row > :nth-child(4) { grid-column: 2; grid-row: 2; }
+}
+
 .sec-foot {
   display: flex;
   flex-wrap: wrap;
