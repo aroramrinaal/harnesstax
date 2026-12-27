@@ -1,7 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
+import "./fonts.css";
 import "./styles.css";
+import { App } from "./App";
 import type { DashboardPayload } from "./types";
 
 const raw = document.getElementById("harnesstax-data")?.textContent ?? "{}";

@@ -176,38 +176,58 @@ export interface DashboardPayload {
 export interface HarnessChoice {
   key: string;
   name: string;
+  color: string;
   sum: HarnessSum;
 }
 
-export const GROUPS: { key: GroupKey; label: string }[] = [
-  { key: "prefix", label: "Prefix" },
-  { key: "user", label: "User prompts" },
-  { key: "context", label: "Accumulated context" },
-  { key: "other", label: "Other" },
-  { key: "output", label: "Output" },
+export const GROUPS: { key: GroupKey; label: string; shortLabel: string; color: string }[] = [
+  { key: "prefix", label: "Prefix", shortLabel: "Prefix", color: "#4d6bfe" },
+  { key: "user", label: "User prompts", shortLabel: "User", color: "#7a9dff" },
+  { key: "context", label: "Accumulated context", shortLabel: "Context", color: "#d97757" },
+  { key: "other", label: "Other", shortLabel: "Other", color: "#4a4a4a" },
+  { key: "output", label: "Output", shortLabel: "Output", color: "#4fd1a5" },
 ];
+
+export const HARNESS_COLORS: Record<string, string> = {
+  "Claude Code": "#d97757",
+  Codex: "#7a9dff",
+  MCA: "#4fd1a5",
+  Pi: "#a493ff",
+};
+
+export function harnessColor(name: string): string {
+  return HARNESS_COLORS[name] ?? "#c9d1d9";
+}
 
 export const PART_LABELS: Record<string, string> = {
   tool_defs: "Tool definitions",
   system: "System prompt",
-  harness_prompt: "System prompt and tools, not split",
+  harness_prompt: "System prompt & tools",
   instructions: "Instructions",
   user: "User prompts",
   tool_output: "Tool outputs",
-  agent_message: "Messages between agents",
+  agent_message: "Agent messages",
   response: "Earlier responses",
   reasoning: "Earlier reasoning",
   summary: "Compaction summaries",
   compaction: "Compaction requests",
-  unlogged: "Input not in the log",
+  unlogged: "Input not in log",
   output: "Output",
 };
 
 export const PART_ORDER = [
-  "tool_defs", "system", "harness_prompt", "instructions",
+  "tool_defs",
+  "system",
+  "harness_prompt",
+  "instructions",
   "user",
-  "tool_output", "agent_message", "response", "reasoning", "summary",
-  "compaction", "unlogged",
+  "tool_output",
+  "agent_message",
+  "response",
+  "reasoning",
+  "summary",
+  "compaction",
+  "unlogged",
   "output",
 ] as const;
 

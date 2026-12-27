@@ -14,7 +14,7 @@ await esbuild.build({
   format: "iife",
   target: ["es2020"],
   outfile: resolve(outDir, "bundle.js"),
-  loader: { ".css": "css" },
+  loader: { ".css": "css", ".woff2": "dataurl" },
   define: { "process.env.NODE_ENV": '"production"' },
 });
 

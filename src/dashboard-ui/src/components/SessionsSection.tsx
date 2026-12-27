@@ -1,28 +1,58 @@
-import { useMemo, useState } from "react";
-import { dollars, harnessId, projectShort, shortDate } from "../format";
-import { GROUPS, type HarnessChoice, type SessionListRow, type SessionReportData } from "../types";
-import { SectionHead } from "./SectionHead";
-import { SessionReport } from "./SessionReport";
+import { useEffect, useMemo, useState } from "react";
+import { dollars, fullDate, projectShort, shortId } from "../format";
+import { GROUPS, harnessColor, type SessionListRow, type SessionReportData } from "../types";
+import { Dropdown } from "./Dropdown";
+import { SegmentedSwitch } from "./SegmentedSwitch";
+import { SessionModal } from "./SessionModal";
 
 interface SessionsSectionProps {
   rows: SessionListRow[];
   reports: Record<string, SessionReportData>;
-  choices: HarnessChoice[];
+  showHarnessCol: boolean;
 }
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 15;
 
-export function SessionsSection({ rows, reports, choices }: SessionsSectionProps) {
-  const [harness, setHarness] = useState("all");
+function pageWindow(current: number, total: number): (number | null)[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i);
+  if (current < 4) return [0, 1, 2, 3, 4, null, total - 1];
+  if (current > total - 5) return [0, null, total - 5, total - 4, total - 3, total - 2, total - 1];
+  return [0, null, current - 1, current, current + 1, null, total - 1];
+}
+
+export function SessionsSection({ rows, reports, showHarnessCol }: SessionsSectionProps) {
   const [sortBy, setSortBy] = useState<"cost" | "date">("cost");
+  const [modelFilter, setModelFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [pageNo, setPageNo] = useState(0);
-  const [openPaths, setOpenPaths] = useState<Record<string, boolean>>({});
+  const [openPath, setOpenPath] = useState<string | null>(null);
+
+  const modelOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of rows) {
+      for (const m of new Set(r.models)) {
+        counts.set(m, (counts.get(m) ?? 0) + 1);
+      }
+    }
+    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return [
+      { value: "all", label: "All models", meta: `${rows.length}` },
+      ...sorted.map(([m, c]) => ({ value: m, label: m, meta: `${c}` })),
+    ];
+  }, [rows]);
+
+  // Reset filters cleanly if global harness switches and current model is absent
+  useEffect(() => {
+    if (modelFilter !== "all" && !modelOptions.some((o) => o.value === modelFilter)) {
+      setModelFilter("all");
+    }
+    setPageNo(0);
+  }, [rows, modelFilter, modelOptions]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = rows.filter((r) => {
-      if (harness !== "all" && harnessId(r.harness) !== harness) return false;
+      if (modelFilter !== "all" && !r.models.includes(modelFilter)) return false;
       if (!q) return true;
       return (
         r.cwd.toLowerCase().includes(q) ||
@@ -34,123 +64,157 @@ export function SessionsSection({ rows, reports, choices }: SessionsSectionProps
     return [...list].sort((a, b) =>
       sortBy === "cost" ? b.total - a.total : b.started.localeCompare(a.started),
     );
-  }, [rows, harness, sortBy, query]);
+  }, [rows, modelFilter, sortBy, query]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(pageNo, totalPages - 1);
   const pageRows = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
-  const showHarnessCol = choices.length > 1 && harness === "all";
 
-  const toggleOpen = (path: string) => {
-    setOpenPaths((prev) => ({ ...prev, [path]: !prev[path] }));
-  };
+  const openIndex = openPath ? filtered.findIndex((r) => r.path === openPath) : -1;
+  const openReport = openIndex >= 0 ? reports[filtered[openIndex]!.path] ?? null : null;
 
   return (
-    <section id="sessions" aria-labelledby="sessions-title">
-      <SectionHead
-        id="sessions"
-        title={sortBy === "cost" ? "Most expensive sessions" : "Newest sessions"}
-        choices={choices}
-        selected={harness}
-        onSelect={(k) => { setHarness(k); setPageNo(0); }}
-      />
+    <section id="sessions" className="section" aria-labelledby="sessions-title">
+      <div className="sec-head">
+        <h2 id="sessions-title" className="sec-title">
+          Sessions <span className="sec-sub">{filtered.length.toLocaleString("en-US")}</span>
+        </h2>
 
-      <div className="list-head">
-        <span>Click a session to open its full report.</span>
-        <div className="controls-right">
+        <div className="sessions-controls">
           <input
             type="search"
-            className="search-input"
-            placeholder="Filter folder, model, or ID…"
+            className="search-box"
+            placeholder="Filter folder, model, id"
             aria-label="Filter sessions"
             value={query}
-            onChange={(e) => { setQuery(e.target.value); setPageNo(0); }}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPageNo(0);
+            }}
           />
-          <span className="sort">
-            <button
-              type="button"
-              aria-pressed={sortBy === "cost"}
-              onClick={() => { setSortBy("cost"); setPageNo(0); }}
-            >
-              Cost
-            </button>
-            <button
-              type="button"
-              aria-pressed={sortBy === "date"}
-              onClick={() => { setSortBy("date"); setPageNo(0); }}
-            >
-              Date
-            </button>
-          </span>
+          {modelOptions.length > 2 && (
+            <Dropdown
+              label="Model"
+              value={modelFilter}
+              options={modelOptions}
+              onChange={(next) => {
+                setModelFilter(next);
+                setPageNo(0);
+              }}
+            />
+          )}
+          <SegmentedSwitch
+            label="Sort sessions"
+            value={sortBy}
+            onChange={(next) => {
+              setSortBy(next);
+              setPageNo(0);
+            }}
+            options={[
+              { value: "cost", label: "Cost" },
+              { value: "date", label: "Date" },
+            ]}
+          />
         </div>
       </div>
 
-      <div className={`sessions${showHarnessCol ? " with-harness" : ""}`}>
-        <div className="srow shead">
+      <div className={`tk-table sessions-table${showHarnessCol ? " with-harness" : ""}`}>
+        <div className="tk-thead">
+          {showHarnessCol && <span>Harness</span>}
+          <span>Date</span>
+          <span>Project</span>
+          <span>Model</span>
+          <span className="right">Calls</span>
+          <span>Split</span>
+          <span className="right">Cost</span>
           <span />
-          {showHarnessCol && <span className="harness">Harness</span>}
-          <span className="date">Date</span>
-          <span className="project">Project</span>
-          <span className="model">Model</span>
-          <span className="calls">Calls</span>
-          <span className="split">Split</span>
-          <span className="cost">Cost</span>
         </div>
 
-        {pageRows.map((row) => {
-          const isOpen = Boolean(openPaths[row.path]);
-          const rep = reports[row.path];
-          return (
-            <div key={row.path} className="session-item">
+        <ol className="tk-rows">
+          {pageRows.map((row) => (
+            <li key={row.path}>
               <button
                 type="button"
-                className="srow session-trigger"
-                aria-expanded={isOpen}
-                onClick={() => toggleOpen(row.path)}
+                className="mrow session-row"
+                onClick={() => setOpenPath(row.path)}
               >
-                <span className={`chev${isOpen ? " open" : ""}`} aria-hidden="true">▸</span>
-                {showHarnessCol && <span className="harness">{row.harness}</span>}
-                <span className="date">{shortDate(row.started)}</span>
-                <span className="project" title={row.cwd}>{projectShort(row.cwd)}</span>
-                <span className="model" title={row.models.join(", ")}>{row.models[0] ?? "–"}</span>
-                <span className="calls">{row.calls.toLocaleString("en-US")}</span>
-                <span className="thin" aria-hidden="true">
-                  {row.total > 0 && GROUPS.map((g) => {
-                    const v = row.groups[g.key] ?? 0;
-                    if (v / row.total < 0.015) return null;
-                    return <i key={g.key} className={g.key} style={{ flex: `${v} 1 0px` }} />;
-                  })}
+                {showHarnessCol && (
+                  <span className="s-harness">
+                    <span className="dot-brand" style={{ background: harnessColor(row.harness) }} aria-hidden="true" />
+                    <span>{row.harness}</span>
+                  </span>
+                )}
+                <span className="s-date mono-dim">{fullDate(row.started)}</span>
+                <span className="s-project truncate" title={row.cwd || row.session}>
+                  {row.cwd ? projectShort(row.cwd, 34) : shortId(row.session)}
                 </span>
-                <span className="cost"><b>{dollars(row.total)}</b></span>
+                <span className="s-model mono-dim truncate" title={row.models.join(", ")}>
+                  {row.models[0] ?? "—"}
+                </span>
+                <span className="s-calls mono-dim right">{row.calls.toLocaleString("en-US")}</span>
+                <span className="s-split" aria-hidden="true">
+                  {row.total > 0 &&
+                    GROUPS.map((g) => {
+                      const v = row.groups[g.key] ?? 0;
+                      if (v / row.total < 0.015) return null;
+                      return <i key={g.key} className={g.key} style={{ flexGrow: v, flexBasis: 0 }} />;
+                    })}
+                </span>
+                <span className="s-cost mono-strong right">{dollars(row.total)}</span>
+                <span className="s-arrow" aria-hidden="true">→</span>
               </button>
-              {isOpen && rep && <SessionReport report={rep} />}
-            </div>
-          );
-        })}
+            </li>
+          ))}
+        </ol>
+
+        {pageRows.length === 0 && (
+          <div className="empty-state">No matching sessions.</div>
+        )}
       </div>
 
       {filtered.length > PAGE_SIZE && (
-        <nav className="pager" aria-label="Pages of sessions">
-          <span>
-            Showing {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
+        <nav className="pager" aria-label="Session pages">
+          <span className="mono-dim">
+            {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, filtered.length)} of {filtered.length.toLocaleString("en-US")}
           </span>
           <div className="pages">
-            <button type="button" disabled={safePage === 0} onClick={() => setPageNo(safePage - 1)}>Prev</button>
-            {Array.from({ length: totalPages }, (_, i) => i)
-              .filter((i) => i === 0 || i === totalPages - 1 || Math.abs(i - safePage) <= 1)
-              .map((i) => (
+            <button type="button" disabled={safePage === 0} onClick={() => setPageNo(safePage - 1)}>
+              ←
+            </button>
+            {pageWindow(safePage, totalPages).map((p, i) =>
+              p === null ? (
+                <span key={`gap-${i}`} className="page-gap" aria-hidden="true">…</span>
+              ) : (
                 <button
-                  key={i}
+                  key={p}
                   type="button"
-                  aria-current={i === safePage ? "page" : undefined}
-                  onClick={() => setPageNo(i)}
+                  aria-current={p === safePage ? "page" : undefined}
+                  onClick={() => setPageNo(p)}
                 >
-                  {i + 1}
+                  {p + 1}
                 </button>
-              ))}
-            <button type="button" disabled={safePage >= totalPages - 1} onClick={() => setPageNo(safePage + 1)}>Next</button>
+              ),
+            )}
+            <button type="button" disabled={safePage >= totalPages - 1} onClick={() => setPageNo(safePage + 1)}>
+              →
+            </button>
           </div>
         </nav>
+      )}
+
+      {openReport && openIndex >= 0 && (
+        <SessionModal
+          report={openReport}
+          index={openIndex}
+          totalCount={filtered.length}
+          onClose={() => setOpenPath(null)}
+          onPrev={() => {
+            if (openIndex > 0) setOpenPath(filtered[openIndex - 1]!.path);
+          }}
+          onNext={() => {
+            if (openIndex < filtered.length - 1) setOpenPath(filtered[openIndex + 1]!.path);
+          }}
+        />
       )}
     </section>
   );

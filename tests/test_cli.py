@@ -815,3 +815,28 @@ def test_out_needs_a_full_path_once_the_working_folder_is_gone(computer, monkeyp
     assert cli.main(["all", _logs(computer), "--no-link", "--out", "d.html"]) == 1
     assert "give --out a full path" in capsys.readouterr().err
     assert not (prices.home() / "d.html").exists()
+
+
+def test_all_harness_flag_filters_sessions_and_dashboard_payload(computer, capsys):
+    from make_logs import cc_assistant, cc_usage, cc_user, pi_reply, pi_usage, write
+
+    folder = computer / "mixed"
+    write(folder / "projects" / "-w" / "s1.jsonl", [
+        cc_user("u1", None, "hi"),
+        cc_assistant("a1", "u1", "r1", {"type": "text", "text": "ok"}, cc_usage(fresh=1000)),
+    ])
+    write(folder / "pi-s1.jsonl", [
+        {"type": "session", "id": "pi-1", "timestamp": "2026-01-01T00:00:00Z", "cwd": "/w"},
+        {"type": "message", "id": "e1", "parentId": None, "timestamp": "2026-01-01T00:00:00Z",
+         "message": {"role": "user", "content": "hi"}},
+        pi_reply("e2", "e1", "ok", pi_usage(1000)),
+    ])
+    out = computer / "pi-only.html"
+    assert cli.main(["all", str(folder), "--harness", "pi", "--no-link", "--out", str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert "Pi" in printed and "Claude Code" not in printed
+    match = re.search(r'<script id="harnesstax-data" type="application/json">(.*?)</script>', out.read_text(), re.S)
+    assert match is not None
+    payload = json.loads(match.group(1))
+    assert list(payload["summary"]["harnesses"]) == ["Pi"]
+    assert payload["summary"]["all"]["sessions"] == 1

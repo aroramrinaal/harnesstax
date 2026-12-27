@@ -246,6 +246,7 @@ def _all_parser() -> argparse.ArgumentParser:
     p = _parser("harnesstax all", "Every session on this host: an overview, and a dashboard at a link.")
     p.add_argument("folders", nargs="*", type=Path, metavar="FOLDER", help="read the session logs in these folders "
                    "instead of where the harnesses keep them")
+    p.add_argument("--harness", choices=tuple(HARNESSES), help="only include sessions from this harness")
     p.add_argument("--out", type=Path, metavar="FILE", help=f"write the dashboard to FILE, with no link to it unless "
                    f"--port is given (by default: {serve.page()})")
     p.add_argument("--port", type=int, metavar="PORT", help=f"port for the foreground dashboard server (default: "
@@ -280,7 +281,8 @@ def _all(argv: list[str]) -> int:
     link = None
     server = None
     with _working(theme) as progress:  # reading the logs and starting the link's server
-        sums, notes, path = everything(args.folders, args.out, progress)
+        sums, notes, path = (everything(args.folders, args.out, progress, args.harness)
+                             if args.harness else everything(args.folders, args.out, progress))
         # The link shows the dashboard at its usual place only (unless --port is given), so that writing one
         # elsewhere (--out) leaves it alone. A phone or a browser following the session from elsewhere could not open it.
         usual = path is not None and path.resolve() == serve.page().resolve()
@@ -363,17 +365,17 @@ def _hyperlink(url: str) -> str:
 
 
 def everything(folders: list[Path] | None = None, out: Path | None = None,
-               progress: Callable[[int, int], None] | None = None):
+               progress: Callable[[int, int], None] | None = None, harness: str | None = None):
     """Read every session and write the dashboard (at `out`, by default where the link shows it), telling `progress`
     how many of the logs to read have been read. Return the sums, notes on what was left out, and the dashboard's
     path: None when no session was found, and then nothing is written, so that an empty page does not take the place
     of the last one, which the link may be showing."""
-    reports, failed = overview.collect(everywhere(folders), progress)
+    reports, failed = overview.collect(everywhere(folders, harness), progress)
     sums = overview.summarize(reports)
     notes = overview.notes(sums, failed)
     if not sums["all"]["sessions"]:
         return sums, notes, None
-    return sums, notes, dashboard.write(sums, reports, out or serve.page(), notes, _where(folders))
+    return sums, notes, dashboard.write(sums, reports, out or serve.page(), notes, _where(folders, harness))
 
 
 @contextmanager
@@ -427,11 +429,10 @@ def _live(stream) -> int:
         return 0
 
 
-def _where(folders: list[Path] | None) -> str:
+def _where(folders: list[Path] | None, harness: str | None = None) -> str:
     """Where the sessions were found, for the dashboard's title."""
-    if not folders:
-        return "on this host"
-    return f"in {folders[0]}" if len(folders) == 1 else f"in {len(folders)} folders"
+    base = "on this host" if not folders else (f"in {folders[0]}" if len(folders) == 1 else f"in {len(folders)} folders")
+    return f"{TITLES[harness]} {base}" if harness else base
 
 
 def _last_parser() -> argparse.ArgumentParser:

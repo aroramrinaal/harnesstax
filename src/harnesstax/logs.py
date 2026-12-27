@@ -154,11 +154,12 @@ def _mtime(path: Path) -> float:
         return 0.0
 
 
-def everywhere(folders: list[Path] | None = None) -> list[tuple[str, Path]]:
+def everywhere(folders: list[Path] | None = None, harness: str | None = None) -> list[tuple[str, Path]]:
     """Every main session log (a subagent's log is read with its parent's), as (harness, path): where the harnesses
-    keep them, or in the given folders."""
+    keep them, or in the given folders. When `harness` is given, only that harness's logs are returned."""
     if not folders:
-        return [(n, f) for n, a in HARNESSES.items() for f in a.sessions()]
+        items = [(harness, HARNESSES[harness])] if harness else HARNESSES.items()
+        return [(n, f) for n, a in items for f in a.sessions()]
     found = {}  # by the file itself: a folder and a folder inside it, or a link, find a log twice
     for folder in folders:
         if folder.is_file():  # a log given by itself
@@ -176,5 +177,8 @@ def everywhere(folders: list[Path] | None = None) -> list[tuple[str, Path]]:
                     or (adapter is codex and codex.is_subagent(f))
                     or (adapter is mca and mca.is_subagent(f))):
                 continue
-            found.setdefault(f.resolve(), (name(adapter), f))
+            kind = name(adapter)
+            if harness and kind != harness:
+                continue
+            found.setdefault(f.resolve(), (kind, f))
     return list(found.values())

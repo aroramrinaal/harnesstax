@@ -1,54 +1,54 @@
-import { useState } from "react";
 import { dollars, percent, plural } from "../format";
-import type { HarnessChoice } from "../types";
-import { SectionHead } from "./SectionHead";
+import type { SubagentSummary } from "../types";
 
 interface SubagentsSectionProps {
-  harnesses: HarnessChoice[];
+  subagents: SubagentSummary;
+  totalSessions: number;
+  totalCost: number;
 }
 
-export function SubagentsSection({ harnesses }: SubagentsSectionProps) {
-  const withSubagents = harnesses.filter((h) => h.sum.subagents.started > 0);
-  const [picked, setPicked] = useState(withSubagents[0]?.key ?? "");
+export function SubagentsSection({ subagents, totalSessions, totalCost }: SubagentsSectionProps) {
+  if (subagents.started <= 0) return null;
 
-  if (withSubagents.length === 0) return null;
-  const active = withSubagents.find((h) => h.key === picked) ?? withSubagents[0]!;
-  const sub = active.sum.subagents;
-  const entries = Object.entries(sub.by_type).sort((a, b) => b[1].cost - a[1].cost);
+  const entries = Object.entries(subagents.by_type).sort((a, b) => b[1].cost - a[1].cost);
   const maxCost = Math.max(0.0001, ...entries.map(([, r]) => r.cost));
 
   return (
-    <section id="subagents" aria-labelledby="subagents-title">
-      <SectionHead
-        id="subagents"
-        title="Subagents"
-        choices={withSubagents}
-        selected={active.key}
-        onSelect={setPicked}
-      />
+    <section id="subagents" className="section" aria-labelledby="subagents-title">
+      <div className="sec-head">
+        <h2 id="subagents-title" className="sec-title">
+          Subagents
+          <span className="sec-sub">
+            {plural(subagents.started, "run")} · {subagents.sessions}/{totalSessions} sessions · {dollars(subagents.cost)} ({percent(totalCost > 0 ? subagents.cost / totalCost : 0)})
+          </span>
+        </h2>
+      </div>
 
-      <p className="small" style={{ marginBottom: 12 }}>
-        {plural(sub.started, "subagent")} across {sub.sessions} of {plural(active.sum.sessions, "session")} ·{" "}
-        <b>{dollars(sub.cost)}</b> ({percent(active.sum.total > 0 ? sub.cost / active.sum.total : 0)} of {active.name} spend)
-      </p>
-
-      <div className="agents">
-        <div className="arow ahead">
+      <div className="tk-table subagents-table">
+        <div className="tk-thead">
           <span>Type</span>
-          <span />
-          <span className="aval">Cost</span>
-          <span className="ashare">Calls</span>
+          <span>Share</span>
+          <span className="right">Runs</span>
+          <span className="right">Calls</span>
+          <span className="right">Cost</span>
         </div>
-        {entries.map(([name, row], idx) => (
-          <div key={name} className={`arow${idx === 0 ? " strong" : ""}`}>
-            <span className="aname">{name} ({row.started})</span>
-            <span className="track">
-              <i className={`nb${idx === 0 ? " strong" : ""}`} style={{ width: `${(row.cost / maxCost) * 100}%` }} />
-            </span>
-            <span className="aval">{dollars(row.cost)}</span>
-            <span className="ashare">{row.calls.toLocaleString("en-US")}</span>
-          </div>
-        ))}
+
+        <ol className="tk-rows">
+          {entries.map(([name, row], idx) => (
+            <li key={name} className="mrow subagents-row">
+              <span className={idx === 0 ? "mono-strong" : "mono-main"}>{name}</span>
+              <span className="bar-track" aria-hidden="true">
+                <span
+                  className={`bar-fill ${idx === 0 ? "strong" : "neutral"}`}
+                  style={{ width: `${Math.max(1.5, (row.cost / maxCost) * 100)}%` }}
+                />
+              </span>
+              <span className="mono-dim right">{row.started.toLocaleString("en-US")}</span>
+              <span className="mono-dim right">{row.calls.toLocaleString("en-US")}</span>
+              <span className="mono-strong right">{dollars(row.cost)}</span>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );

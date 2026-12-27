@@ -1,77 +1,141 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { dollars, percent, toolLabel } from "../format";
-import type { HarnessChoice } from "../types";
-import { SectionHead } from "./SectionHead";
+import type { ToolSummaryRow } from "../types";
+import { SegmentedSwitch } from "./SegmentedSwitch";
 
 interface ToolsSectionProps {
-  harnesses: HarnessChoice[];
+  tools: ToolSummaryRow[];
+  total: number;
+  neverCalledCost: number;
 }
 
-const TOOLS_SHOWN = 12;
+type ToolFilter = "all" | "called" | "unused";
 
-export function ToolsSection({ harnesses }: ToolsSectionProps) {
-  const [picked, setPicked] = useState(harnesses[0]?.key ?? "");
+const SHOWN_LIMIT = 10;
+
+export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProps) {
+  const [filter, setFilter] = useState<ToolFilter>("all");
   const [showAll, setShowAll] = useState(false);
+  const [hovered, setHovered] = useState<ToolSummaryRow | null>(null);
 
-  const active = harnesses.find((h) => h.key === picked) ?? harnesses[0];
-  if (!active || active.sum.tools.length === 0) return null;
+  const unusedCount = useMemo(() => tools.filter((t) => t.calls === 0).length, [tools]);
 
-  const tools = active.sum.tools;
-  const visible = showAll ? tools : tools.slice(0, TOOLS_SHOWN);
-  const remaining = tools.length - visible.length;
+  const filtered = useMemo(() => {
+    if (filter === "called") return tools.filter((t) => t.calls > 0);
+    if (filter === "unused") return tools.filter((t) => t.calls === 0);
+    return tools;
+  }, [tools, filter]);
+
+  if (tools.length === 0) return null;
+
+  const visible = showAll ? filtered : filtered.slice(0, SHOWN_LIMIT);
+  const maxCost = Math.max(0.0001, filtered[0]?.cost ?? 0.0001);
+  const collapsible = filtered.length > SHOWN_LIMIT + 2;
 
   return (
-    <section id="tools" aria-labelledby="tools-title">
-      <SectionHead
-        id="tools"
-        title="Tools"
-        choices={harnesses}
-        selected={active.key}
-        onSelect={(k) => { setPicked(k); setShowAll(false); }}
-      />
+    <section id="tools" className="section" aria-labelledby="tools-title">
+      <div className="sec-head">
+        <h2 id="tools-title" className="sec-title">
+          Tools
+          {neverCalledCost > 0 && (
+            <span className="waste-badge">
+              <span className="dot-waste" aria-hidden="true" />
+              {dollars(neverCalledCost)} unused ({percent(total > 0 ? neverCalledCost / total : 0)})
+            </span>
+          )}
+        </h2>
 
-      {active.sum.never_called_cost > 0 && (
-        <p className="waste-line">
-          <i className="dot waste" aria-hidden="true" />
-          <b>{dollars(active.sum.never_called_cost)}</b>{" "}
-          ({percent(active.sum.total > 0 ? active.sum.never_called_cost / active.sum.total : 0)}) spent declaring tools that were never called.
-        </p>
-      )}
-
-      <div className="scroll" style={{ marginTop: 10 }}>
-        <table>
-          <thead>
-            <tr>
-              <th>Tool</th>
-              <th>Sessions</th>
-              <th>Calls</th>
-              <th>Definition</th>
-              <th>Calls $</th>
-              <th>Outputs</th>
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((t) => (
-              <tr key={t.name} className={t.calls === 0 ? "waste" : undefined}>
-                <td>{toolLabel(t.name)}</td>
-                <td>{t.called}/{t.declared || t.called}</td>
-                <td>{t.calls.toLocaleString("en-US")}</td>
-                <td>{t.definition_cost > 0 ? dollars(t.definition_cost) : "–"}</td>
-                <td>{t.calls_cost > 0 ? dollars(t.calls_cost) : "–"}</td>
-                <td>{t.outputs_cost > 0 ? dollars(t.outputs_cost) : "–"}</td>
-                <td><b>{dollars(t.cost)}</b></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {unusedCount > 0 && (
+          <SegmentedSwitch
+            label="Filter tools"
+            value={filter}
+            onChange={(next) => {
+              setFilter(next);
+              setShowAll(false);
+            }}
+            options={[
+              { value: "all", label: `All (${tools.length})` },
+              { value: "called", label: "Called" },
+              { value: "unused", label: `Unused (${unusedCount})` },
+            ]}
+          />
+        )}
       </div>
 
-      {remaining > 0 && (
-        <button className="more-button" type="button" onClick={() => setShowAll(true)}>
-          Show {remaining} more tools
-        </button>
-      )}
+      <div className="tk-table tools-table">
+        <div className="tk-thead">
+          <span>#</span>
+          <span>Tool</span>
+          <span>Def · Calls · Output</span>
+          <span className="right">Sessions</span>
+          <span className="right">Calls</span>
+          <span className="right">Total</span>
+        </div>
+
+        <ol className="tk-rows" onPointerLeave={() => setHovered(null)}>
+          {visible.map((t, i) => {
+            const relWidth = Math.max(1.2, (t.cost / maxCost) * 100);
+            const unused = t.calls === 0;
+            return (
+              <li
+                key={t.name}
+                className={`mrow tools-row${unused ? " is-waste" : ""}`}
+                onPointerEnter={() => setHovered(t)}
+              >
+                <span className="rank">{String(i + 1).padStart(2, "0")}</span>
+                <span className="tool-name" title={t.name}>
+                  {unused && <span className="dot-waste" aria-hidden="true" />}
+                  {toolLabel(t.name)}
+                </span>
+                <span className="bar-track" aria-hidden="true">
+                  <span className="bar-stack" style={{ width: `${relWidth}%` }}>
+                    {t.definition_cost > 0 && (
+                      <i className={unused ? "waste" : "prefix"} style={{ flexGrow: t.definition_cost, flexBasis: 0 }} />
+                    )}
+                    {t.calls_cost > 0 && (
+                      <i className="output" style={{ flexGrow: t.calls_cost, flexBasis: 0 }} />
+                    )}
+                    {t.outputs_cost > 0 && (
+                      <i className="context" style={{ flexGrow: t.outputs_cost, flexBasis: 0 }} />
+                    )}
+                  </span>
+                </span>
+                <span className="mono-dim right">{t.called}/{t.declared || t.called}</span>
+                <span className="mono-dim right">{t.calls.toLocaleString("en-US")}</span>
+                <span className="mono-strong right">{dollars(t.cost)}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      <div className="sec-foot">
+        <div className="readout compact" aria-live="polite">
+          {hovered ? (
+            <>
+              <strong>{toolLabel(hovered.name)}</strong>
+              {" · "}
+              <span className="readout-item"><i className={`sw ${hovered.calls === 0 ? "waste" : "prefix"}`} />Def <b>{dollars(hovered.definition_cost)}</b></span>
+              {" · "}
+              <span className="readout-item"><i className="sw output" />Calls <b>{dollars(hovered.calls_cost)}</b></span>
+              {" · "}
+              <span className="readout-item"><i className="sw context" />Outputs <b>{dollars(hovered.outputs_cost)}</b></span>
+            </>
+          ) : (
+            <span className="readout-key">
+              <span className="readout-item"><i className="sw prefix" />Definition</span>
+              <span className="readout-item"><i className="sw output" />Calls</span>
+              <span className="readout-item"><i className="sw context" />Outputs</span>
+            </span>
+          )}
+        </div>
+
+        {collapsible && (
+          <button type="button" className="btn-ghost" onClick={() => setShowAll((v) => !v)}>
+            {showAll ? `Show top ${SHOWN_LIMIT}` : `Show all ${filtered.length}`}
+          </button>
+        )}
+      </div>
     </section>
   );
 }
