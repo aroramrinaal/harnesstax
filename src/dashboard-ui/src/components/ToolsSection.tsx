@@ -18,13 +18,14 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
   const [showAll, setShowAll] = useState(false);
   const [hovered, setHovered] = useState<ToolSummaryRow | null>(null);
 
-  const unusedCount = useMemo(() => tools.filter((t) => t.calls === 0).length, [tools]);
+  const unusedTools = useMemo(() => tools.filter((t) => t.declared > 0 && t.called === 0), [tools]);
+  const unusedToolsCost = useMemo(() => unusedTools.reduce((s, t) => s + t.cost, 0), [unusedTools]);
 
   const filtered = useMemo(() => {
-    if (filter === "called") return tools.filter((t) => t.calls > 0);
-    if (filter === "unused") return tools.filter((t) => t.calls === 0);
+    if (filter === "called") return tools.filter((t) => t.called > 0);
+    if (filter === "unused") return unusedTools;
     return tools;
-  }, [tools, filter]);
+  }, [tools, filter, unusedTools]);
 
   if (tools.length === 0) return null;
 
@@ -37,7 +38,13 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
       <div className="sec-head">
         <h2 id="tools-title" className="sec-title">
           Tools
-          {neverCalledCost > 0 && (
+          {unusedTools.length > 0 && (
+            <span className="waste-badge" title={`${dollars(neverCalledCost)} total across all sessions where any tool went uncalled`}>
+              <span className="dot-waste" aria-hidden="true" />
+              {unusedTools.length} never called · {dollars(unusedToolsCost)}
+            </span>
+          )}
+          {unusedTools.length === 0 && neverCalledCost > 0 && (
             <span className="waste-badge">
               <span className="dot-waste" aria-hidden="true" />
               {dollars(neverCalledCost)} unused ({percent(total > 0 ? neverCalledCost / total : 0)})
@@ -45,7 +52,7 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
           )}
         </h2>
 
-        {unusedCount > 0 && (
+        {unusedTools.length > 0 && (
           <SegmentedSwitch
             label="Filter tools"
             value={filter}
@@ -56,7 +63,7 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
             options={[
               { value: "all", label: `All (${tools.length})` },
               { value: "called", label: "Called" },
-              { value: "unused", label: `Unused (${unusedCount})` },
+              { value: "unused", label: `Never called (${unusedTools.length})` },
             ]}
           />
         )}
@@ -67,7 +74,7 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
           <span>#</span>
           <span>Tool</span>
           <span>Def · Calls · Output</span>
-          <span className="right">Sessions</span>
+          <span className="right">{filter === "unused" ? "Declared" : "Sessions"}</span>
           <span className="right">Calls</span>
           <span className="right">Total</span>
         </div>
@@ -75,7 +82,7 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
         <ol className="tk-rows" onPointerLeave={() => setHovered(null)}>
           {visible.map((t, i) => {
             const relWidth = Math.max(1.2, (t.cost / maxCost) * 100);
-            const unused = t.calls === 0;
+            const unused = t.called === 0;
             return (
               <li
                 key={t.name}
@@ -100,7 +107,9 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
                     )}
                   </span>
                 </span>
-                <span className="mono-dim right">{t.called}/{t.declared || t.called}</span>
+                <span className="mono-dim right" title={unused ? "Sessions that declared it" : "Sessions that called it"}>
+                  {(unused ? t.declared : t.called).toLocaleString("en-US")}
+                </span>
                 <span className="mono-dim right">{t.calls.toLocaleString("en-US")}</span>
                 <span className="mono-strong right">{dollars(t.cost)}</span>
               </li>

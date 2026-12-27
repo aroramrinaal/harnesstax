@@ -1,25 +1,29 @@
-/** Formatting helpers for the HarnessTax dashboard. */
+/** Formatting helpers matching HarnessTax's Python `formatting.py` and `analysis.local_day` conventions. */
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** Exact dollars and cents matching `formatting.py#dollars`: `<$0.01` for 0 < x < 0.01, else `$1,234.56`. */
 export function dollars(value: number): string {
-  if (value === 0) return "$0";
-  if (value > 0 && value < 0.005) return "<$0.01";
-  if (value >= 1000) return `$${Math.round(value).toLocaleString("en-US")}`;
-  if (value >= 100) return `$${value.toFixed(0)}`;
-  return `$${value.toFixed(2)}`;
-}
-
-/** Exact hero spend with cents up to $10K, rounded past $10K. */
-export function heroDollars(value: number): string {
-  if (value > 0 && value < 0.005) return "<$0.01";
-  if (value >= 10_000) return `$${Math.round(value).toLocaleString("en-US")}`;
+  if (value > 0 && value < 0.01) return "<$0.01";
   return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** Compact chart axis tick (`$0`, `$0.50`, `$20`, `$1.5K`) matching `dashboard.py#_axis`. */
+export function axisDollars(value: number): string {
+  if (value === 0) return "$0";
+  if (value >= 1000) return `$${Number((value / 1000).toFixed(1))}K`;
+  if (value >= 10) return `$${Math.round(value).toLocaleString("en-US")}`;
+  return `$${value.toFixed(2)}`;
+}
+
+/** Exact hero spend matching `formatting.py#dollars`. */
+export function heroDollars(value: number): string {
+  return dollars(value);
+}
+
+/** Exact share matching `formatting.py#percent`: `<1%` for 0 < share < 0.005, else `Math.round(share * 100)%`. */
 export function percent(share: number): string {
-  if (share <= 0) return "0%";
-  if (share < 0.005) return "<1%";
+  if (share > 0 && share < 0.005) return "<1%";
   return `${Math.round(share * 100)}%`;
 }
 
@@ -28,6 +32,7 @@ export function plural(count: number, word: string): string {
 }
 
 export function shortNumber(n: number): string {
+  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B`;
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
   return Math.round(n).toLocaleString("en-US");
@@ -37,7 +42,18 @@ export function harnessId(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+/**
+ * Parse a YYYY-MM-DD calendar date directly, OR convert a full ISO timestamp (with `T`)
+ * into the viewer's local calendar date — matching Python `analysis.local_day()`.
+ */
 export function parseIsoDate(iso: string): { y: number; m: number; d: number } | null {
+  if (!iso) return null;
+  if (iso.includes("T")) {
+    const dt = new Date(iso);
+    if (!Number.isNaN(dt.getTime())) {
+      return { y: dt.getFullYear(), m: dt.getMonth(), d: dt.getDate() };
+    }
+  }
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return null;
   return { y: Number(m[1]), m: Number(m[2]) - 1, d: Number(m[3]) };
@@ -55,19 +71,19 @@ export function dateRange(first: string, last: string): string {
 }
 
 export function shortDate(iso: string): string {
-  const d = parseIsoDate(iso.slice(0, 10));
+  const d = parseIsoDate(iso);
   if (!d) return "";
   return `${MONTHS[d.m]} ${d.d}`;
 }
 
 export function fullDate(iso: string): string {
-  const d = parseIsoDate(iso.slice(0, 10));
+  const d = parseIsoDate(iso);
   if (!d) return "";
   return `${MONTHS[d.m]} ${d.d}, ${d.y}`;
 }
 
 export function monthLabel(iso: string): string {
-  const d = parseIsoDate(iso.slice(0, 10));
+  const d = parseIsoDate(iso);
   if (!d) return iso;
   return `${MONTHS[d.m]} ${d.y}`;
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { dollars, fullDate, monthLabel, shortDate } from "../format";
+import { axisDollars, dollars, fullDate, monthLabel, shortDate } from "../format";
 import { GROUPS, type GroupKey } from "../types";
 import { SegmentedSwitch } from "./SegmentedSwitch";
 
@@ -143,7 +143,7 @@ export function TimelineSection({ days }: TimelineSectionProps) {
               <g key={frac}>
                 <line className={frac === 0 ? "plot-axis" : "plot-ref"} x1={padL} y1={y} x2={W - padR} y2={y} />
                 <text className="plot-tick" x={padL - 10} y={y + 4} textAnchor="end">
-                  {dollars(val)}
+                  {axisDollars(val)}
                 </text>
               </g>
             );

@@ -11,7 +11,9 @@ export function SubagentsSection({ subagents, totalSessions, totalCost }: Subage
   if (subagents.started <= 0) return null;
 
   const entries = Object.entries(subagents.by_type).sort((a, b) => b[1].cost - a[1].cost);
-  const maxCost = Math.max(0.0001, ...entries.map(([, r]) => r.cost));
+  const priced = entries.filter(([, r]) => !(r.calls > 0 && r.unpriced === r.calls) && r.cost > 0);
+  const maxCost = Math.max(0.0001, ...priced.map(([, r]) => r.cost));
+  const pricedRuns = subagents.started - subagents.unpriced;
 
   return (
     <section id="subagents" className="section" aria-labelledby="subagents-title">
@@ -19,7 +21,8 @@ export function SubagentsSection({ subagents, totalSessions, totalCost }: Subage
         <h2 id="subagents-title" className="sec-title">
           Subagents
           <span className="sec-sub">
-            {plural(subagents.started, "run")} · {subagents.sessions}/{totalSessions} sessions · {dollars(subagents.cost)} ({percent(totalCost > 0 ? subagents.cost / totalCost : 0)})
+            {plural(pricedRuns, "run")} · {subagents.sessions}/{totalSessions} sessions · {dollars(subagents.cost)} ({percent(totalCost > 0 ? subagents.cost / totalCost : 0)})
+            {subagents.unpriced > 0 ? ` · ${subagents.unpriced} unpriced` : ""}
           </span>
         </h2>
       </div>
@@ -34,20 +37,27 @@ export function SubagentsSection({ subagents, totalSessions, totalCost }: Subage
         </div>
 
         <ol className="tk-rows">
-          {entries.map(([name, row], idx) => (
-            <li key={name} className="mrow subagents-row">
-              <span className={idx === 0 ? "mono-strong" : "mono-main"}>{name}</span>
-              <span className="bar-track" aria-hidden="true">
-                <span
-                  className={`bar-fill ${idx === 0 ? "strong" : "neutral"}`}
-                  style={{ width: `${Math.max(1.5, (row.cost / maxCost) * 100)}%` }}
-                />
-              </span>
-              <span className="mono-dim right">{row.started.toLocaleString("en-US")}</span>
-              <span className="mono-dim right">{row.calls.toLocaleString("en-US")}</span>
-              <span className="mono-strong right">{dollars(row.cost)}</span>
-            </li>
-          ))}
+          {entries.map(([name, row], idx) => {
+            const unpriced = row.calls > 0 && row.unpriced === row.calls;
+            return (
+              <li key={name} className="mrow subagents-row">
+                <span className={idx === 0 && !unpriced ? "mono-strong" : "mono-main"}>{name}</span>
+                <span className="bar-track" aria-hidden="true">
+                  {!unpriced && row.cost > 0 && (
+                    <span
+                      className={`bar-fill ${idx === 0 ? "strong" : "neutral"}`}
+                      style={{ width: `${Math.max(1.5, (row.cost / maxCost) * 100)}%` }}
+                    />
+                  )}
+                </span>
+                <span className="mono-dim right">{row.started.toLocaleString("en-US")}</span>
+                <span className="mono-dim right">{row.calls.toLocaleString("en-US")}</span>
+                <span className={`${unpriced ? "mono-dim" : "mono-strong"} right`}>
+                  {unpriced ? "no price" : dollars(row.cost)}
+                </span>
+              </li>
+            );
+          })}
         </ol>
       </div>
     </section>

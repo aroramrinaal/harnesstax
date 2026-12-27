@@ -149,7 +149,7 @@ export function SessionsSection({ rows, reports, showHarnessCol }: SessionsSecti
                   {row.cwd ? projectShort(row.cwd, 34) : shortId(row.session)}
                 </span>
                 <span className="s-model mono-dim truncate" title={row.models.join(", ")}>
-                  {row.models[0] ?? "—"}
+                  {row.models.length > 0 ? row.models.join(", ") : "—"}
                 </span>
                 <span className="s-calls mono-dim right">{row.calls.toLocaleString("en-US")}</span>
                 <span className="s-split" aria-hidden="true">

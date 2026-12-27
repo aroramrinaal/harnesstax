@@ -223,7 +223,7 @@ export function SessionModal({
               <dd>
                 <strong>{report.tools.calls.toLocaleString("en-US")}</strong>
                 <small>
-                  {report.tools.by_tool.length}
+                  {report.tools.by_tool.filter((row) => row.calls > 0).length}
                   {report.tools.count != null ? `/${report.tools.count}` : ""} used
                 </small>
               </dd>
@@ -332,6 +332,12 @@ export function SessionModal({
                     <span key={n.name} className="pill-waste">{toolLabel(n.name)}</span>
                   ))}
                 </div>
+              )}
+
+              {report.tools.never_called === null && (
+                <p className="mono-dim" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                  Tools never called: not known for this session.
+                </p>
               )}
             </div>
           )}
