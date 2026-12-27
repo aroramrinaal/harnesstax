@@ -335,7 +335,8 @@ def _all(argv: list[str]) -> int:
     if url and sys.stdout.isatty() and _hyperlinks():
         lines = [line.replace(url, _hyperlink(url)) if line.startswith("Link: ") else line for line in lines]
     # Squads are for a terminal wide enough: Pi's panel, which reads a pipe, wraps rows when it is narrow.
-    squads = sys.stdout.isatty() and shutil.get_terminal_size().columns >= WIDTH
+    columns = shutil.get_terminal_size().columns
+    squads = columns if sys.stdout.isatty() and columns >= WIDTH else 0
     print(overview.render(sums, notes, lines, theme=_printed_theme(), squads=squads), flush=True)
     if args.open and not _open(url or path.resolve().as_uri()):
         where = "the link above in your own browser" if url else "the file above in a browser"

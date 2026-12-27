@@ -394,9 +394,9 @@ def with_subagents(*squads, unpriced=0, cwd="/w/app", day="2026-12-01"):
     return {**SUMMARY, "all": {**SUMMARY["all"], "subagents": sub}}
 
 
-def drawn(s):
-    """The subagents' section as a terminal shows it, without its colors."""
-    text = re.sub(r"\x1b\[[0-9;]*m", "", overview.render(s, [], theme="dark", squads=True))
+def drawn(s, columns=64):
+    """The subagents' section as a terminal `columns` wide shows it, without its colors."""
+    text = re.sub(r"\x1b\[[0-9;]*m", "", overview.render(s, [], theme="dark", squads=columns))
     return text.split("\n\n")[3].splitlines()
 
 
@@ -407,25 +407,67 @@ def test_a_terminal_draws_an_invader_for_each_subagent_in_a_row_per_session():
         "      ▘ ▝ ▘ ▝ ▘ ▝                                    app · Dec 1",
         "   1  ▟█▙                                          $0.01     <1%",
         "      ▘ ▝                                            app · Dec 1",
-        "  1 row = 1 session · 1 ▟█▙ = 1 subagent",
+        "  1 row = 1 session · ▟█▙ = 1 subagent",
         "  Types: 3 Explore and 1 Plan",
         "  2 more (my-model): no price"]
 
 
-@pytest.mark.parametrize("sizes, each, rows", [
-    ([9], 1, 1), ([10, 1], 2, 2), ([138, 4], 20, 2), ([1] * 5, 1, 5), ([1] * 6, 1, 4), ([25] * 400, 5, 4),
-    ([99_999] * 20, 20_000, 4)])
-def test_the_squads_keep_their_size_and_add_up_however_many_there_are(sizes, each, rows):
-    """Past nine in a row an invader stands for more; past five sessions the others share a row. The counts of the
-    rows are exact and add up to the title's."""
-    lines = drawn(with_subagents(*({"general-purpose-and-more": n} for n in sizes)))
-    assert all(len(line) <= 64 for line in lines) and len(lines) <= 13
-    count = [int(line.split()[0].replace(",", "")) for line in lines if "$" in line]
+WORTH = {ship[0]: 10 ** rank for rank, ship in enumerate(overview.SHIPS)}
+I, X, C, M = WORTH  # the ships worth 1, 10, 100 and 1,000
+
+
+def worth(text):
+    """What the ships in a row add up to, and what the smallest of them is worth."""
+    total, ships = 0, []
+    for word in text.split():
+        if word in WORTH:
+            ships.append(WORTH[word])
+            total += ships[-1]
+        elif word.startswith("×"):
+            total += ships[-1] * (int(word[1:].replace(",", "")) - 1)
+    return total, min(ships)
+
+
+@pytest.mark.parametrize("count, room, ships", [
+    (9, 37, " ".join([I] * 9)), (10, 37, X), (48, 71, " ".join([X] * 4 + [I] * 8)), (48, 37, f"{X} ×4 {I} ×8"),
+    (123, 37, f"{C} {X} {X} {I} {I} {I}"), (620, 37, f"{C} ×6 {X} {X}"), (4888, 39, f"{M} ×4 {C} ×8 {X} ×8 {I} ×8"),
+    (4888, 37, f"{M} ×4 {C} ×8 {X} ×9"), (2_403_400, 37, f"{M} ×2,403 {C} ×4"), (4, 2, f"{I} ×4")])
+def test_ships_add_up_to_a_squad_as_coins_do(count, room, ships):
+    """An invader is 1 subagent, larger ships 10, 100 and 1,000. Each ship is drawn where the row has the room; else
+    many of a rank are one ship and how many, still exactly the count; a count is rounded only when that is too wide."""
+    upper, lower, ranks = overview._fleet(count, room)
+    assert upper == ships and len(lower) <= len(upper) and (len(upper) <= room or room == 2)
+    assert {10 ** rank for rank in ranks} == {WORTH[word] for word in upper.split() if word in WORTH}
+    assert abs(worth(upper)[0] - count) * 2 <= worth(upper)[1] and (worth(upper)[0] == count or room == 37)
+    assert all(len(upper) == len(lower) and " " not in upper for upper, lower in overview.SHIPS)
+
+
+@pytest.mark.parametrize("columns", [64, 80, 100, 250])
+@pytest.mark.parametrize("sizes", [[9], [10, 1], [28], [50], [138, 4], [1] * 5, [1] * 6, [25] * 400,
+                                   [620, 340, 210, 130, 5], [99_999] * 20, [2_403_400, 7]])
+def test_the_squads_fit_the_terminal_and_add_up_however_many_there_are(sizes, columns):
+    """A wider terminal draws more of the ships one by one; past five sessions the others share a row. The counts of
+    the rows are exact and add up to the title's, and no row is wrapped."""
+    lines = drawn(with_subagents(*({"general-purpose-and-more": n} for n in sizes)), columns)
+    assert all(len(line) <= min(columns, 100) for line in lines) and len(lines) <= 14
+    rows = [line for line in lines if "$" in line]
+    count = [int(line.split()[0].replace(",", "")) for line in rows]
     assert count[0] == sum(sizes) == sum(count[1:])
-    drew = [line.count("▟█▙") for line in lines if "▟█▙" in line and "$" in line]
-    assert drew == [-(-n // each) for n in sizes[:rows]] and max(drew) <= 9
-    assert f"  1 row = 1 session · 1 ▟█▙ = {plural(each, 'subagent')}" in lines
-    assert (f"in {len(sizes) - 4} more sessions" in "".join(lines)) == (len(sizes) > 5)
+    assert {len(line) for line in rows} == {len(rows[0])}  # the costs in line, however wide the rows grew
+    for n, line in zip(sizes[:4], rows[1:]):
+        total, least = worth(line)
+        assert abs(total - n) * 2 <= least, line
+    seen = {word for line in rows for word in line.split() if word in WORTH}
+    said = next(line for line in lines if line.startswith("  1 row = 1 session"))
+    assert all(f"{ship} = {WORTH[ship]:,}" in " ".join(lines) for ship in seen) and len(said) <= 64
+
+
+def test_a_wide_terminal_draws_a_large_squad_ship_by_ship():
+    s = with_subagents({"Explore": 28})
+    assert drawn(s)[1].split()[1:-2] == [X, X, I, "×8"]  # 64 columns
+    wide = drawn(s, 120)
+    assert wide[1].split()[1:-2] == [X, X] + [I] * 8 and len(wide[1]) == len(wide[0]) == 70  # no wider than needed
+    assert f"{I} = 1 · {X} = 10 subagents" in wide[-2]
 
 
 @pytest.mark.parametrize("cwd, day, label", [
@@ -451,10 +493,10 @@ def test_the_squads_of_real_logs_carry_their_folder_and_day(tmp_path, monkeypatc
 
 def test_the_squads_are_drawn_in_color_only_and_when_a_subagent_has_a_price():
     line, s = "Subagents: 3 in 1 of 3 sessions, $0.03 (<1%)", with_subagents({"Explore": 3})
-    assert line in overview.render(s, [], squads=True)  # a pipe, NO_COLOR
+    assert line in overview.render(s, [], squads=64)  # a pipe, NO_COLOR
     assert "▟█▙" not in overview.render(s, [], theme="dark")  # Pi's panel, a hook's message
     assert drawn(SUMMARY)[0].startswith("Subagents: 3 in 2")  # the squads are not known
-    assert "ubagents" not in overview.render(summary({"output": 1.0}), [], theme="dark", squads=True)
+    assert "ubagents" not in overview.render(summary({"output": 1.0}), [], theme="dark", squads=64)
 
 
 def test_the_link_stands_out_and_what_only_explains_is_gray(monkeypatch):
