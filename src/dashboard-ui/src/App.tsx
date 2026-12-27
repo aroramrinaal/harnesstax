@@ -3,9 +3,8 @@ import { dollars, harnessId } from "./format";
 import { harnessColor, type DashboardPayload, type GroupKey, type HarnessChoice, type OverviewPayload } from "./types";
 import { CostBreakdown } from "./components/CostBreakdown";
 import { Dropdown } from "./components/Dropdown";
-import { Footer } from "./components/Footer";
 import { HeroOverview } from "./components/HeroOverview";
-import { NotesSection } from "./components/NotesSection";
+import { Notes } from "./components/Notes";
 import { SectionDock, type DockSection } from "./components/SectionDock";
 import { SegmentedSwitch } from "./components/SegmentedSwitch";
 import { SessionsSection } from "./components/SessionsSection";
@@ -163,9 +162,7 @@ function OverviewDashboard({ data }: { data: OverviewPayload }) {
           totalCost={sum.total}
         />
 
-        <NotesSection notes={data.notes} />
-
-        <Footer made={data.made} />
+        <Notes made={data.made} notes={data.notes} notesTerm="Left out" />
       </main>
     </div>
   );

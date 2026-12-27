@@ -10,8 +10,7 @@ import {
 } from "../types";
 import { ContextRamp } from "./ContextRamp";
 import { CostBreakdown } from "./CostBreakdown";
-import { Footer } from "./Footer";
-import { NotesSection } from "./NotesSection";
+import { Notes } from "./Notes";
 import { SectionDock, type DockSection } from "./SectionDock";
 import { SegmentedSwitch } from "./SegmentedSwitch";
 import { SubagentModal } from "./SubagentModal";
@@ -674,9 +673,7 @@ export function SingleSessionView({ report, made }: SingleSessionViewProps) {
           </section>
         )}
 
-        <NotesSection notes={report.notes} />
-
-        <Footer made={made} />
+        <Notes made={made} notes={report.notes} notesTerm="This session" inDollars={report.unit !== "tokens"} />
       </main>
 
       {openSubagentIdx !== null && report.subagents.runs && report.subagents.runs[openSubagentIdx] && (
