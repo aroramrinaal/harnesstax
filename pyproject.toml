@@ -50,7 +50,7 @@ where = ["src"]
 include = ["harnesstax*"]  # not src/codex-plugin/: Codex's plug-in, which Codex installs from src/
 
 [tool.setuptools.package-data]
-harnesstax = ["prices.json"]
+harnesstax = ["prices.json", "dashboard_assets/*"]
 "harnesstax.adapters.mca" = ["prices.json"]
 
 [tool.pytest.ini_options]

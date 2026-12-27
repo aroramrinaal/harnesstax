@@ -1,0 +1,220 @@
+/** Exact payload serialized by Python `dashboard.py` into `<script id="harnesstax-data">`. */
+
+export type GroupKey = "prefix" | "user" | "context" | "other" | "output";
+
+export interface PartRow {
+  part: string;
+  label: string;
+  group: GroupKey;
+  cost: number;
+  share: number;
+  reasoning?: number;
+}
+
+export interface ToolSummaryRow {
+  name: string;
+  declared: number;
+  called: number;
+  calls: number;
+  definition_cost: number;
+  calls_cost: number;
+  outputs_cost: number;
+  cost: number;
+}
+
+export interface SessionToolRow {
+  name: string;
+  source: string;
+  calls: number;
+  definition_cost: number;
+  calls_cost: number;
+  outputs_cost: number;
+  cost: number;
+}
+
+export interface NeverCalledTool {
+  name: string;
+  source: string;
+  cost: number;
+  tokens: number;
+}
+
+export interface CostliestOutput {
+  tool: string;
+  label: string;
+  tokens: number;
+  sends: number;
+  cost: number;
+}
+
+export interface SubagentTypeRow {
+  started: number;
+  calls: number;
+  cost: number;
+  unpriced: number;
+}
+
+export interface SubagentSummary {
+  sessions: number;
+  started: number;
+  cost: number;
+  unpriced: number;
+  unpriced_models: string[];
+  by_type: Record<string, SubagentTypeRow>;
+}
+
+export interface SessionListRow {
+  harness: string;
+  session: string;
+  path: string;
+  cwd: string;
+  started: string;
+  models: string[];
+  total: number;
+  calls: number;
+  groups: Record<GroupKey, number>;
+}
+
+export interface HarnessSum {
+  sessions: number;
+  calls: number;
+  total: number;
+  first: string;
+  last: string;
+  parts: Record<string, number>;
+  groups: Record<string, number>;
+  reasoning: number;
+  days: Record<string, Record<string, number>>;
+  prefix_tokens: Record<string, number>;
+  context_led: number;
+  tools: ToolSummaryRow[];
+  never_called_cost: number;
+  tools_unknown: number;
+  partly_priced: number;
+  no_price: string[];
+  subagents: SubagentSummary;
+  sessions_list: SessionListRow[];
+}
+
+export interface SessionReportData {
+  harness: string;
+  session: string;
+  path: string;
+  cwd: string;
+  started: string;
+  ended: string;
+  unit: string;
+  models: string[];
+  total: number;
+  parts: PartRow[];
+  roles: Record<string, { calls: number; cost: number }>;
+  first_request: {
+    tokens: number;
+    by_part: Record<string, number>;
+    tools_declared: number;
+    tool_tokens_by_source: Record<string, number>;
+    instructions_by_source: Record<string, number>;
+    mid_conversation: boolean;
+  } | null;
+  tools: {
+    declared: number | null;
+    count: number | null;
+    calls: number;
+    cost: number;
+    share: number;
+    by_tool: SessionToolRow[];
+    never_called: NeverCalledTool[] | null;
+    never_called_cost: number;
+    never_called_share: number;
+    unused_servers: Record<string, { tools: number; cost: number; called: boolean }>;
+    outputs: number;
+    mean_sends: number;
+    costliest_outputs: CostliestOutput[];
+  };
+  growth: {
+    calls: number;
+    crossover_call: number | null;
+    prefix_cost: number;
+    context_cost: number;
+    first_input: number;
+    last_input: number;
+    max_input: number;
+  } | null;
+  subagents: {
+    started: number;
+    calls: number;
+    cost: number;
+    share: number;
+    by_type: Record<string, SubagentTypeRow>;
+    repeated_tool_calls: number;
+    repeated_output_cost: number;
+    repeat_examples: string[];
+    unpriced: number;
+    unpriced_models: string[];
+  };
+  compactions: number;
+  days: Record<string, Record<string, number>>;
+  unpriced: string[];
+  notes: string[];
+}
+
+export interface DashboardSummary {
+  all: HarnessSum;
+  harnesses: Record<string, HarnessSum>;
+  unpriced: number;
+  unpriced_models: string[];
+}
+
+export interface DashboardPayload {
+  summary: DashboardSummary;
+  reports: Record<string, SessionReportData>;
+  notes: string[];
+  where: string;
+  made: string;
+}
+
+export interface HarnessChoice {
+  key: string;
+  name: string;
+  sum: HarnessSum;
+}
+
+export const GROUPS: { key: GroupKey; label: string }[] = [
+  { key: "prefix", label: "Prefix" },
+  { key: "user", label: "User prompts" },
+  { key: "context", label: "Accumulated context" },
+  { key: "other", label: "Other" },
+  { key: "output", label: "Output" },
+];
+
+export const PART_LABELS: Record<string, string> = {
+  tool_defs: "Tool definitions",
+  system: "System prompt",
+  harness_prompt: "System prompt and tools, not split",
+  instructions: "Instructions",
+  user: "User prompts",
+  tool_output: "Tool outputs",
+  agent_message: "Messages between agents",
+  response: "Earlier responses",
+  reasoning: "Earlier reasoning",
+  summary: "Compaction summaries",
+  compaction: "Compaction requests",
+  unlogged: "Input not in the log",
+  output: "Output",
+};
+
+export const PART_ORDER = [
+  "tool_defs", "system", "harness_prompt", "instructions",
+  "user",
+  "tool_output", "agent_message", "response", "reasoning", "summary",
+  "compaction", "unlogged",
+  "output",
+] as const;
+
+export function partGroup(part: string): GroupKey {
+  if (part === "tool_defs" || part === "system" || part === "harness_prompt" || part === "instructions") return "prefix";
+  if (part === "user") return "user";
+  if (part === "tool_output" || part === "agent_message" || part === "response" || part === "reasoning" || part === "summary") return "context";
+  if (part === "output") return "output";
+  return "other";
+}
