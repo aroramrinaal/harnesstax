@@ -203,7 +203,8 @@ export function CostTreemap({
                   <span className="tmap-name">{tileTitle}</span>
                   {showCost && (
                     <span className="tmap-val">
-                      {percent(leaf.share)} · {dollars(leaf.cost)}
+                      <span>{percent(leaf.share)}</span>
+                      <span>{dollars(leaf.cost)}</span>
                     </span>
                   )}
                 </div>
@@ -221,7 +222,7 @@ export function CostTreemap({
           <b>{dollars(focusLeaf.cost)}</b>
           <span className="muted">{percent(focusLeaf.share)}</span>
           {focusLeaf.wasteCost ? (
-            <span className="tmap-waste-note">· {dollars(focusLeaf.wasteCost)} never called</span>
+            <span className="tmap-waste-note">{dollars(focusLeaf.wasteCost)} never called</span>
           ) : null}
         </span>
       </div>

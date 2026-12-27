@@ -20,9 +20,11 @@ export function SubagentsSection({ subagents, totalSessions, totalCost }: Subage
       <div className="sec-head">
         <h2 id="subagents-title" className="sec-title">
           Subagents
-          <span className="sec-sub">
-            {plural(pricedRuns, "run")} · {subagents.sessions}/{totalSessions} sessions · {dollars(subagents.cost)} ({percent(totalCost > 0 ? subagents.cost / totalCost : 0)})
-            {subagents.unpriced > 0 ? ` · ${subagents.unpriced} unpriced` : ""}
+          <span className="sec-sub stat-strip">
+            <span>{plural(pricedRuns, "run")}</span>
+            <span>{subagents.sessions}/{totalSessions} sessions</span>
+            <span>{dollars(subagents.cost)} ({percent(totalCost > 0 ? subagents.cost / totalCost : 0)})</span>
+            {subagents.unpriced > 0 && <span>{subagents.unpriced} unpriced</span>}
           </span>
         </h2>
       </div>

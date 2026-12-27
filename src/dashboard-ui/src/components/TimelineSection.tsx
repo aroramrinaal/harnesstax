@@ -186,9 +186,8 @@ export function TimelineSection({ days }: TimelineSectionProps) {
 
         <div className="readout" aria-live="polite">
           <span className="readout-lead">
-            {activeBucket ? "" : "Peak · "}
+            {!activeBucket && <span className="micro-tag">Peak</span>}
             <strong>{shownBucket.label}</strong>
-            {" · "}
             <strong>{dollars(shownBucket.total)}</strong>
           </span>
           <span className="readout-parts">

@@ -41,7 +41,8 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
           {unusedTools.length > 0 && (
             <span className="waste-badge" title={`${dollars(neverCalledCost)} total across all sessions where any tool went uncalled`}>
               <span className="dot-waste" aria-hidden="true" />
-              {unusedTools.length} never called · {dollars(unusedToolsCost)}
+              <span>{unusedTools.length} never called</span>
+              <strong>{dollars(unusedToolsCost)}</strong>
             </span>
           )}
           {unusedTools.length === 0 && neverCalledCost > 0 && (
@@ -73,7 +74,7 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
         <div className="tk-thead">
           <span>#</span>
           <span>Tool</span>
-          <span>Def · Calls · Output</span>
+          <span>Def / Calls / Output</span>
           <span className="right">{filter === "unused" ? "Declared" : "Sessions"}</span>
           <span className="right">Calls</span>
           <span className="right">Total</span>
@@ -121,15 +122,12 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
       <div className="sec-foot">
         <div className="readout compact" aria-live="polite">
           {hovered ? (
-            <>
+            <span className="readout-parts">
               <strong>{toolLabel(hovered.name)}</strong>
-              {" · "}
               <span className="readout-item"><i className={`sw ${hovered.calls === 0 ? "waste" : "prefix"}`} />Def <b>{dollars(hovered.definition_cost)}</b></span>
-              {" · "}
               <span className="readout-item"><i className="sw output" />Calls <b>{dollars(hovered.calls_cost)}</b></span>
-              {" · "}
               <span className="readout-item"><i className="sw context" />Outputs <b>{dollars(hovered.outputs_cost)}</b></span>
-            </>
+            </span>
           ) : (
             <span className="readout-key">
               <span className="readout-item"><i className="sw prefix" />Definition</span>

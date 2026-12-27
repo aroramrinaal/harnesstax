@@ -1,4 +1,4 @@
-import { dateRange, dollars, heroDollars, percent, plural, shortNumber } from "../format";
+import { dateRange, dollars, heroDollars, percent, shortNumber } from "../format";
 import { GROUPS, type GroupKey, type HarnessChoice } from "../types";
 import { CostTreemap } from "./CostTreemap";
 
@@ -49,17 +49,19 @@ export function HeroOverview({
             <h2 id="hero-total" className="hero-total">
               {heroDollars(sum.total)}
             </h2>
-            <p className="hero-meta">
-              <span>{plural(sum.sessions, "session")}</span>
-              <span className="sep">·</span>
-              <span>{plural(sum.calls, "call")}</span>
+            <div className="hero-meta">
+              <span className="hero-stat">
+                <strong>{sum.sessions.toLocaleString("en-US")}</strong>
+                <span>{sum.sessions === 1 ? "session" : "sessions"}</span>
+              </span>
+              <span className="hero-stat">
+                <strong>{sum.calls.toLocaleString("en-US")}</strong>
+                <span>{sum.calls === 1 ? "call" : "calls"}</span>
+              </span>
               {sum.first && (
-                <>
-                  <span className="sep">·</span>
-                  <span>{dateRange(sum.first, sum.last)}</span>
-                </>
+                <span className="hero-range">{dateRange(sum.first, sum.last)}</span>
               )}
-            </p>
+            </div>
           </div>
 
           <div
@@ -177,8 +179,9 @@ export function HeroOverview({
                 <div className="hcard-mid">
                   <span className="hcard-cost">{dollars(h.sum.total)}</span>
                   <span className="hcard-stats">
-                    {h.sum.sessions} · {dollars(avg)}/ses
-                    {medPrefix ? ` · ${shortNumber(medPrefix)} pre` : ""}
+                    <span>{h.sum.sessions} ses</span>
+                    <span>{dollars(avg)}/ses</span>
+                    {medPrefix && <span>{shortNumber(medPrefix)} pre</span>}
                   </span>
                 </div>
 

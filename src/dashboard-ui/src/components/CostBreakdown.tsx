@@ -21,6 +21,7 @@ interface SubPart {
 interface GroupBlock {
   key: GroupKey;
   label: string;
+  tag?: string;
   cost: number;
   share: number;
   children: SubPart[];
@@ -47,9 +48,9 @@ export function CostBreakdown({
       maxCost = cost;
       maxKey = g.key;
     }
-    let label = g.label;
+    let tag: string | undefined;
     if (g.key === "output" && reasoning > 0 && (parts.output ?? 0) > 0) {
-      label += ` · ${Math.round((reasoning / (parts.output ?? 1)) * 100)}% reasoning`;
+      tag = `${Math.round((reasoning / (parts.output ?? 1)) * 100)}% reasoning`;
     }
     const children: SubPart[] = [];
     for (const p of shown) {
@@ -63,7 +64,8 @@ export function CostBreakdown({
     }
     blocks.push({
       key: g.key,
-      label,
+      label: g.label,
+      tag,
       cost,
       share: total > 0 ? cost / total : 0,
       children,
@@ -90,6 +92,7 @@ export function CostBreakdown({
               <span className="part-title">
                 <span className={`sw ${b.key}`} aria-hidden="true" />
                 <span>{b.label}</span>
+                {b.tag && <span className="part-tag">{b.tag}</span>}
               </span>
               <span className="part-bar" aria-hidden="true">
                 <span className={`part-fill ${b.key}`} style={{ width: `${Math.max(1.5, b.share * 100)}%` }} />

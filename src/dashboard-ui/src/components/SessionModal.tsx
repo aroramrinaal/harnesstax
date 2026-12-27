@@ -91,16 +91,12 @@ export function SessionModal({
       <div className="modal-sheet">
         <div className="modal-bar">
           <div className="modal-id">
-            <span className="dot-brand" style={{ background: hColor }} aria-hidden="true" />
-            <span>{report.harness}</span>
-            <span className="sep">·</span>
+            <span className="modal-harness">
+              <span className="dot-brand" style={{ background: hColor }} aria-hidden="true" />
+              <span>{report.harness}</span>
+            </span>
             <span className="mono-bright">{shortId(report.session)}</span>
-            {report.started && (
-              <>
-                <span className="sep">·</span>
-                <span>{fullDate(report.started)}</span>
-              </>
-            )}
+            {report.started && <span className="hero-range">{fullDate(report.started)}</span>}
           </div>
 
           <div className="modal-nav">
@@ -200,7 +196,7 @@ export function SessionModal({
               <dt>Calls</dt>
               <dd>
                 <strong>{totalCalls.toLocaleString("en-US")}</strong>
-                {roleParts.length > 0 && <small>{roleParts.join(" · ")}</small>}
+                {roleParts.length > 0 && <small>{roleParts.join("  ")}</small>}
               </dd>
             </div>
             <div className="kpi-tile">
@@ -208,7 +204,7 @@ export function SessionModal({
               <dd>
                 <strong>{report.subagents.started > 0 ? report.subagents.started : "0"}</strong>
                 {report.subagents.started > 0 && (
-                  <small>{dollars(report.subagents.cost)} · {percent(report.subagents.share)}</small>
+                  <small>{dollars(report.subagents.cost)} ({percent(report.subagents.share)})</small>
                 )}
               </dd>
             </div>
@@ -367,7 +363,7 @@ export function SessionModal({
               <span className="dot-waste" aria-hidden="true" />
               <span>
                 {plural(report.subagents.repeated_tool_calls, "repeated subagent call")} ({dollars(report.subagents.repeated_output_cost)})
-                {report.subagents.repeat_examples.length > 0 ? ` · ${report.subagents.repeat_examples.join(", ")}` : ""}
+                {report.subagents.repeat_examples.length > 0 ? ` — ${report.subagents.repeat_examples.join(", ")}` : ""}
               </span>
             </div>
           )}
