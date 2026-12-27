@@ -63,10 +63,10 @@ def resolve_price(provider: str, model: str, usage: Usage, logged_cost, currency
                   service_tier: str | None, unbilled: bool, notes: PriceNotes) -> Price | None:
     """Resolve a call's `Price` across 4 tiers:
     1. User override in `~/.harnesstax/prices.json` (always wins).
-    2. Provider-specific catalog rates (`opencode-go` API-equivalent list prices, `opencode`, `fireworks`, `tinker`,
-       `sarvam`) or HarnessTax's bundled `prices.json` (for Claude, GPT, Kimi K3).
+    2. Provider-specific catalog rates (`openrouter`, `opencode-go` API-equivalent list prices, `opencode`,
+       `fireworks`, `tinker`, `sarvam`) or HarnessTax's bundled `prices.json` (for Claude, GPT, Kimi K3).
     3. Remaining MCA provider tables (`deepseek`, `minimax`, `stepfun`, `gemini`, newer `anthropic`/`openai`).
-    4. Logged-cost calibration fallback for OpenRouter & historical/unlisted models (exact total spend).
+    4. Logged-cost calibration fallback for unknown/unlisted models (exact total spend).
     """
     if unbilled:
         return Price(0.0, 0.0, 0.0, 0.0, 0.0)
@@ -87,6 +87,10 @@ def resolve_price(provider: str, model: str, usage: Usage, logged_cost, currency
     if prov in _catalog()["provider_specific"]:
         found = lookup_provider_table(prov, model, usage.input, service_tier)
         if found is not None:
+            # OpenRouter routes across upstreams whose absolute rate may differ slightly from the catalog default:
+            # keep the model's exact official bucket ratios while matching OpenRouter's exact billed `logged_cost`.
+            if prov == "openrouter" and isinstance(logged_cost, (int, float)) and logged_cost > 0:
+                return _scale_to_cost(found, usage, float(logged_cost))
             return found
 
     # Tier 2b: HarnessTax's bundled prices.json (exact match with paper prices for Claude/GPT/Kimi K3)
@@ -98,7 +102,7 @@ def resolve_price(provider: str, model: str, usage: Usage, logged_cost, currency
     if found is not None:
         return found
 
-    # Tier 4: logged-cost calibration fallback (OpenRouter & retired/historical models not in any table)
+    # Tier 4: logged-cost calibration fallback for unknown/unlisted models not in any table
     if isinstance(logged_cost, (int, float)) and logged_cost > 0:
         cost_usd = float(logged_cost) / INR_PER_USD if currency.upper() == "INR" else float(logged_cost)
         weighted = usage.fresh * 1.0 + usage.cache_read * 0.10 + usage.cache_write * 1.0 + usage.output * 4.0
@@ -109,3 +113,14 @@ def resolve_price(provider: str, model: str, usage: Usage, logged_cost, currency
             return Price(base, base * 0.10, base, base, base * 4.0)
 
     return None
+
+
+def _scale_to_cost(p: Price, u: Usage, cost_usd: float) -> Price:
+    """Scale `p` uniformly so its billed total on `u` equals `cost_usd`, preserving exact relative bucket ratios."""
+    est = (u.fresh * p.input + u.cache_read * p.cache_read + u.cache_write * p.cache_write
+           + u.cache_write_long * p.cache_write_long + u.output * p.output) / 1e6
+    if est <= 0:
+        return p
+    factor = cost_usd / est
+    return Price(p.input * factor, p.cache_read * factor, p.cache_write * factor,
+                 p.cache_write_long * factor, p.output * factor)

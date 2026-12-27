@@ -314,7 +314,23 @@ def test_pricing_opencode_go_openrouter_late_cost_sarvam_and_titles(tmp_path):
     assert any("estimated from MCA's logged" in n for n in or_rep["notes"])
     assert any("$0.005" in n or "$0.01" in n for n in or_rep["notes"])
 
-    # 3. Sarvam INR -> converted cleanly to USD with disclosure note.
+    # 3. Known OpenRouter model uses exact official bucket ratios scaled to OpenRouter's exact billed cost (no warning note!).
+    or_known = proj / "ses_fe5de1a2b3c4openrouterKn01.jsonl"
+    write(or_known, [
+        _header("ses_fe5de1a2b3c4openrouterKn01", provider="openrouter", model="minimax/minimax-m4"),
+        {"v": 1, "seq": 2, "t": "2026-12-20T10:00:01Z", "type": "context", "hash": "ctx1", "mode": "build", "system": sys_ref, "tools": tools_ref},
+        {"v": 1, "seq": 3, "t": "2026-12-20T10:00:01Z", "type": "prompt", "text": "hi", "mode": "build", "effort": "high"},
+        {"v": 1, "seq": 4, "t": "2026-12-20T10:00:01Z", "type": "message", "message": {"role": "user", "content": "hi"}},
+        _req(5, 1, 1, {"promptTokens": 100_000, "cachedTokens": 50_000, "completionTokens": 10_000},
+             {"role": "assistant", "content": "ok"}, provider="openrouter", model="minimax/minimax-m4",
+             cost=0.0735, costSource="provider"),
+    ])
+    ork_s = mca.load(or_known)
+    ork_rep = analyze(ork_s, split(ork_s))
+    assert ork_rep["unit"] == "$" and abs(ork_rep["total"] - 0.0735) < 1e-6
+    assert not any("estimated from MCA's logged" in n for n in ork_rep["notes"])
+
+    # 4. Sarvam INR -> converted cleanly to USD with disclosure note.
     sv_file = proj / "ses_fe5de1a2b3c4sarvamInr00001.jsonl"
     write(sv_file, [
         _header("ses_fe5de1a2b3c4sarvamInr00001", provider="sarvam", model="deepseekv4.1-flash-1214"),
