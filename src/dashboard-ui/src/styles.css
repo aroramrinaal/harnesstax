@@ -1006,7 +1006,7 @@ svg.columns {
   align-items: center;
   gap: 8px;
   min-width: 180px;
-  max-width: 360px;
+  max-width: 400px;
   height: var(--control);
   padding: 0 12px;
   border: 1px solid var(--edge);
@@ -1046,7 +1046,8 @@ svg.columns {
   top: calc(100% + 6px);
   right: 0;
   z-index: 40;
-  width: max(100%, 380px);
+  width: max(100%, 440px);
+  max-width: calc(100vw - 32px);
   max-height: min(380px, 65vh);
   margin: 0;
   padding: 6px;
@@ -1057,6 +1058,27 @@ svg.columns {
   background: var(--popover);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
   animation: tk-drop 0.14s ease-out both;
+}
+
+/* A slim bar that stays in view, so that a long list shows it goes on. Chrome ignores the ::-webkit-scrollbar rules
+   while scrollbar-color, inherited from html, is set. */
+.dd-list { scrollbar-color: auto; }
+.dd-list::-webkit-scrollbar { width: 10px; }
+.dd-list::-webkit-scrollbar-track { background: transparent; }
+
+.dd-list::-webkit-scrollbar-thumb {
+  border: 3px solid var(--popover);
+  border-radius: 5px;
+  background: #4a4a4a;
+}
+
+.dd-list::-webkit-scrollbar-thumb:hover { background: var(--ink-3); }
+
+@supports not selector(::-webkit-scrollbar) {
+  .dd-list {
+    scrollbar-width: thin;
+    scrollbar-color: #4a4a4a transparent;
+  }
 }
 
 .dd-list.align-left {
@@ -1221,12 +1243,12 @@ svg.columns {
 
 .sessions-table .tk-thead,
 .session-row {
-  grid-template-columns: 104px minmax(0, 1fr) minmax(0, 1.35fr) 64px 92px 84px 18px;
+  grid-template-columns: 100px minmax(0, 1fr) minmax(0, 1.65fr) 56px 92px 84px 18px;
 }
 
 .sessions-table.with-harness .tk-thead,
 .sessions-table.with-harness .session-row {
-  grid-template-columns: 122px 104px minmax(0, 1fr) minmax(0, 1.5fr) 60px 88px 82px 18px;
+  grid-template-columns: 118px 100px minmax(0, 1fr) minmax(0, 1.75fr) 56px 88px 82px 18px;
 }
 
 .s-harness {
@@ -1857,25 +1879,37 @@ svg.columns {
   color: var(--ink-2);
 }
 
-/* A model: its lab's mark and short name, then its provider's. The name gives way first when room is short. */
+/* "model via provider". Where a column is too narrow for one line, the provider and the chip go on a second. */
+.model-col {
+  display: block;
+  container-type: inline-size;
+}
+
 .model-cell,
 .model-name,
-.provider-name {
+.model-label,
+.model-via {
   display: flex;
   align-items: center;
   min-width: 0;
 }
 
-.model-cell { gap: 8px; }
-.model-name { gap: 7px; }
+.model-cell {
+  position: relative;
+  gap: 4px 10px;
+}
 
-.provider-name {
+.model-name { gap: 3px 8px; }
+.model-label { gap: 7px; }
+
+.model-via {
   flex: none;
   gap: 5px;
-  margin-left: 3px;
-  font-size: 11px;
-  color: var(--ink-3);
+  font-size: 11.5px;
+  white-space: nowrap;
 }
+
+.via-word { color: var(--ink-3); }
 
 .logo-mark {
   flex: none;
@@ -1883,18 +1917,9 @@ svg.columns {
   height: 14px;
 }
 
-.provider-name .logo-mark {
-  width: 11px;
-  height: 11px;
-}
-
-/* Where room is short the provider is its mark alone, so that the end of the model's name, often its date, shows. */
-@media (max-width: 1160px) {
-  .with-harness .provider-name:has(.logo-mark) > span:last-child { display: none; }
-}
-
-@media (max-width: 640px) {
-  .dd .provider-name:has(.logo-mark) > span:last-child { display: none; }
+.model-via .logo-mark {
+  width: 12px;
+  height: 12px;
 }
 
 .logo-mark.mono {
@@ -1905,8 +1930,68 @@ svg.columns {
 
 .model-more {
   flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--edge);
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+
+.model-more:hover {
+  border-color: var(--edge-hi);
+  color: var(--ink-bright);
+}
+
+.model-pop {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--edge-hi);
+  background: var(--popover);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+  font-size: 12.5px;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.model-more:hover .model-pop { display: flex; }
+
+/* Above the rows after it. */
+.tk-rows > li:has(.model-more:hover) {
+  position: relative;
+  z-index: 5;
+}
+
+.model-pop-head,
+.model-pop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.model-pop-head {
   font-size: 11px;
   color: var(--ink-3);
+}
+
+@container (max-width: 411px) {
+  .model-cell:has(.model-via) { flex-wrap: wrap; }
+  .model-cell:has(.model-via) > .model-name { display: contents; }
+  .model-cell:has(.model-via) > .model-name > .model-label { flex: 0 0 100%; }
+  .model-cell:has(.model-via) > .model-name > .model-via { margin-left: 21px; }
+}
+
+@media (max-width: 640px) {
+  .dd-btn .model-via:has(.logo-mark) .via-name { display: none; }
+  .dd-list .model-name { flex-wrap: wrap; }
+  .dd-list .model-label { flex: 0 0 100%; }
+  .dd-list .model-via { margin-left: 21px; }
+  .dd-opt:has(.model-via) { min-height: 50px; }
 }
 
 .modal-band-wrap {

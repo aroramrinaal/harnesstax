@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { dollars, fullDate, modelShort, projectShort, shortId } from "../format";
+import { providerInfo } from "../logos";
 import { GROUPS, harnessColor, type ModelUse, type SessionListRow, type SessionReportData } from "../types";
 import { Dropdown } from "./Dropdown";
 import { ModelCell, ModelName, modelTitle } from "./ModelName";
@@ -47,7 +48,7 @@ export function SessionsSection({ rows, reports, showHarnessCol }: SessionsSecti
       { value: "all", label: "All models", meta: `${rows.length}` },
       ...sorted.map(([key, { use, sessions }]) => ({
         value: key,
-        label: modelTitle({ ...use, model: modelShort(use.model) }),
+        label: use.provider ? `${modelShort(use.model)} via ${providerInfo(use.provider).name}` : modelShort(use.model),
         content: <ModelName use={use} />,
         meta: `${sessions}`,
       })),

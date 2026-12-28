@@ -1,4 +1,4 @@
-import { modelShort } from "../format";
+import { modelShort, plural } from "../format";
 import { modelLogo, providerInfo, type Logo } from "../logos";
 import type { ModelUse } from "../types";
 
@@ -13,41 +13,65 @@ export function modelTitle({ model, provider }: ModelUse): string {
   return provider ? `${model} · ${providerInfo(provider).name}` : model;
 }
 
-export function ProviderName({ id }: { id: string }) {
-  const { name, logo } = providerInfo(id);
-  return (
-    <span className="provider-name">
-      {logo && <LogoMark logo={logo} />}
-      <span>{name}</span>
-    </span>
-  );
-}
-
-/** A model's lab mark and short name, then its provider when the log names one. */
-export function ModelName({ use }: { use: ModelUse }) {
+function ModelLabel({ use }: { use: ModelUse }) {
   const short = modelShort(use.model);
   const logo = modelLogo(short);
   return (
-    <span className="model-name" title={modelTitle(use)}>
+    <span className="model-label">
       {logo && <LogoMark logo={logo} />}
       <span className="truncate">{short}</span>
-      {use.provider && <ProviderName id={use.provider} />}
     </span>
   );
 }
 
-/** A table cell: the most called model, and how many more there are. */
-export function ModelCell({ uses }: { uses: ModelUse[] }) {
-  const [first, ...rest] = uses;
-  if (!first) return <>—</>;
+function ViaProvider({ id }: { id: string }) {
+  const { name, logo } = providerInfo(id);
   return (
-    <span className="model-cell">
-      <ModelName use={first} />
-      {rest.length > 0 && (
-        <span className="model-more" title={rest.map(modelTitle).join("\n")}>
-          +{rest.length}
-        </span>
-      )}
+    <span className="model-via">
+      <span className="via-word">via</span>
+      {logo && <LogoMark logo={logo} />}
+      <span className="via-name">{name}</span>
+    </span>
+  );
+}
+
+/** "model via provider", each with its mark; the model alone when the log names no provider. */
+export function ModelName({ use }: { use: ModelUse }) {
+  return (
+    <span className="model-name" title={modelTitle(use)}>
+      <ModelLabel use={use} />
+      {use.provider && <ViaProvider id={use.provider} />}
+    </span>
+  );
+}
+
+/** A table cell: the most called model, and a chip that counts the session's other models and lists them all on hover. */
+export function ModelCell({ uses }: { uses: ModelUse[] }) {
+  const first = uses[0];
+  if (!first) return <>—</>;
+  const others = uses.length - 1;
+  return (
+    <span className="model-col">
+      <span className="model-cell">
+        <ModelName use={first} />
+        {others > 0 && (
+          <span className="model-more">
+            +{plural(others, "model")}
+            <span className="model-pop">
+              <span className="model-pop-head">
+                <span>Models used</span>
+                <span>Calls</span>
+              </span>
+              {uses.map((use) => (
+                <span key={`${use.provider} ${use.model}`} className="model-pop-row">
+                  <ModelName use={use} />
+                  <span>{use.calls.toLocaleString("en-US")}</span>
+                </span>
+              ))}
+            </span>
+          </span>
+        )}
+      </span>
     </span>
   );
 }
