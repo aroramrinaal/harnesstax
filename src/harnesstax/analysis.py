@@ -45,6 +45,7 @@ def analyze(session: Session, result: Split) -> dict:
         "growth": _growth(session, result),
         "subagents": _subagents(session, result, total),
         "compactions": session.compactions,
+        "compaction_events": _compaction_events(session, result),
         "copied": session.copied,
         "days": _days(session, result),
         "unpriced": sorted(m for m in result.unpriced if m),
@@ -181,7 +182,7 @@ def _tools(session: Session, result: Split, total: float) -> dict:
     never = sorted((k for k in declared if k not in used), key=lambda k: -rows[k]["cost"])
     cost = sum(r["cost"] for r in rows.values())
     never_cost = sum(rows[k]["cost"] for k in never)
-    outputs = [(item, s) for item, s in result.items.items() if item.part == "tool_output"]
+    outputs = [(item, s) for item, s in result.items.items() if item.part == "tool_output" and not item.masked]
     costliest = sorted(outputs, key=lambda o: -o[1].cost)[:5]
     logged = session.tool_defs_logged
     return {
@@ -294,6 +295,39 @@ def _growth(session: Session, result: Split) -> dict | None:
     calls = [(c, result.calls[i]) for i, c in enumerate(session.calls)
              if c.agent == "main" and c.role == "main" and c.usage.input]
     return _growth_for(calls)
+
+
+def _compaction_events(session: Session, result: Split) -> list[dict]:
+    """Each main-agent compaction with its stage (`mask` or `summary`), call position, and token drop."""
+    if not session.compaction_events:
+        return []
+    main_calls = [c for c in session.calls if c.agent == "main" and c.role == "main" and c.usage.input]
+    events: list[dict] = []
+    for ev in session.compaction_events:
+        if ev.agent != "main":
+            continue
+        before_call = ev.calls_before
+        has_after = ev.calls_before < len(main_calls)
+        after_call = ev.calls_before + 1 if has_after else None
+        prev_in = main_calls[ev.calls_before - 1].usage.input if 0 < ev.calls_before <= len(main_calls) else 0
+        before = ev.used or prev_in
+        after = main_calls[ev.calls_before].usage.input if has_after else ev.after_estimate
+        freed = max(0, before - after) if before and after is not None else 0
+        cost = sum(result.calls[idx].total for idx in ev.aux_calls if 0 <= idx < len(result.calls))
+        events.append({
+            "stage": ev.stage,
+            "before_call": before_call,
+            "after_call": after_call,
+            "before": before,
+            "after": after,
+            "freed": freed,
+            "masked": ev.masked,
+            "kept": ev.kept,
+            "replaced": ev.replaced,
+            "manual": ev.manual,
+            "cost": cost,
+        })
+    return events
 
 
 def _subagent_runs(session: Session, result: Split, total: float) -> list[dict]:

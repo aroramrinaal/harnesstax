@@ -135,9 +135,16 @@ def calls(r: dict) -> int:
 def _headline(r: dict, money) -> str:
     """The second line: the cost, the calls, the subagents and the compactions."""
     subs, c = r["subagents"]["started"], r["compactions"]
+    masks = sum(1 for ev in r.get("compaction_events") or () if ev.get("stage") == "mask")
     text = f"{money(r['total'])}{' at API prices' if r['unit'] == '$' else ''} · {plural(calls(r), 'model call')}"
     text += f" · {plural(subs, 'subagent')}" if subs else " · no subagents"
-    return text + (f" · {plural(c, 'compaction')}" if c else " · no compactions")
+    if c and masks:
+        return text + f" · {plural(c, 'compaction')} ({plural(masks, 'mask sweep')})"
+    if c:
+        return text + f" · {plural(c, 'compaction')}"
+    if masks:
+        return text + f" · {plural(masks, 'mask sweep')}"
+    return text + " · no compactions"
 
 
 def _unpriced(s: dict) -> bool:
@@ -292,7 +299,26 @@ def _growth(r: dict) -> list[str]:
         head = f"Context growth: over {plural(g['calls'], 'call')}, the prefix cost more than the accumulated context."
     ratio = g["last_input"] / g["first_input"] if g["first_input"] else 0
     largest = f"; the largest call sent {g['max_input']:,}" if g["max_input"] > g["last_input"] else ""
-    return ["", head, f"  The last call sent {g['last_input']:,} input tokens, {ratio:.1f}x the first{largest}."]
+    lines = ["", head, f"  The last call sent {g['last_input']:,} input tokens, {ratio:.1f}x the first{largest}."]
+    events = r.get("compaction_events") or []
+    if events:
+        def _span(ev: dict) -> str:
+            if ev.get("before") and ev.get("after") is not None:
+                return f"{short_number(ev['before'])}→{short_number(ev['after'])}"
+            return ""
+        chunks = []
+        for stage, noun in (("mask", "mask"), ("summary", "summary")):
+            group_evs = [ev for ev in events if ev.get("stage") == stage]
+            if not group_evs:
+                continue
+            spans = [s for s in (_span(ev) for ev in group_evs) if s]
+            label = f"{len(group_evs):,} {noun}{'s' if len(group_evs) != 1 else ''}" if noun == "mask" else (
+                "1 summary" if len(group_evs) == 1 else f"{len(group_evs):,} summaries"
+            )
+            chunks.append(f"{label} ({', '.join(spans)})" if spans else label)
+        if chunks:
+            lines.append(f"  Compactions: {', '.join(chunks)}.")
+    return lines
 
 
 def _subagents(r: dict, money) -> list[str]:

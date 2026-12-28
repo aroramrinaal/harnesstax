@@ -27,7 +27,9 @@ export function Masthead({ report, groups, activeGroup, onActiveGroup }: Masthea
           </div>
           <SessionIdentity report={report} />
         </div>
-        {report.growth && <ContextRamp growth={report.growth} />}
+        {report.growth && (
+          <ContextRamp growth={report.growth} compactionEvents={report.compaction_events} />
+        )}
       </div>
 
       <CostBand
@@ -54,6 +56,7 @@ function SessionStats({ report }: { report: SessionReportData }) {
   const calls = callCount(report.roles);
   const { started } = report.subagents;
   const toolsCalled = report.tools.by_tool.filter((t) => t.calls > 0).length;
+  const maskCount = (report.compaction_events ?? []).filter((e) => e.stage === "mask").length;
   return (
     <div className="hero-meta">
       <span className="hero-stat">
@@ -73,10 +76,16 @@ function SessionStats({ report }: { report: SessionReportData }) {
           <span>{started === 1 ? "subagent" : "subagents"}</span>
         </span>
       )}
+      {maskCount > 0 && (
+        <span className="hero-stat">
+          <strong>{maskCount.toLocaleString("en-US")}</strong>
+          <span>{maskCount === 1 ? "mask" : "masks"}</span>
+        </span>
+      )}
       {report.compactions > 0 && (
         <span className="hero-stat">
           <strong>{report.compactions.toLocaleString("en-US")}</strong>
-          <span>{report.compactions === 1 ? "compaction" : "compactions"}</span>
+          <span>{maskCount > 0 ? (report.compactions === 1 ? "summary" : "summaries") : report.compactions === 1 ? "compaction" : "compactions"}</span>
         </span>
       )}
     </div>

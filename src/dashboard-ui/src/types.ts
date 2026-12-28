@@ -132,6 +132,13 @@ export interface SessionTools {
   costliest_outputs: CostliestOutput[];
 }
 
+export interface ContextSeries {
+  per: number;
+  prefix: number[];
+  context: number[];
+  rest: number[];
+}
+
 export interface ContextGrowth {
   calls: number;
   crossover_call: number | null;
@@ -140,6 +147,21 @@ export interface ContextGrowth {
   first_input: number;
   last_input: number;
   max_input: number;
+  series?: ContextSeries;
+}
+
+export interface CompactionEvent {
+  stage: "mask" | "summary" | string;
+  before_call: number;
+  after_call: number | null;
+  before: number;
+  after: number | null;
+  freed: number;
+  masked: number;
+  kept: number | null;
+  replaced: number | null;
+  manual: boolean;
+  cost: number;
 }
 
 export interface SessionSubagents {
@@ -174,6 +196,7 @@ export interface SessionReportData {
   growth: ContextGrowth | null;
   subagents: SessionSubagents;
   compactions: number;
+  compaction_events?: CompactionEvent[];
   days: Record<string, Record<string, number>>;
   unpriced: string[];
   notes: string[];

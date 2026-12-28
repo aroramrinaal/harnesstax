@@ -7,6 +7,14 @@ export function SessionKpis({ report }: { report: SessionReportData }) {
   const { subagents, tools, growth } = report;
   const roles = roleCounts(report.roles);
   const toolsUsed = tools.by_tool.filter((t) => t.calls > 0).length;
+  const maskCount = (report.compaction_events ?? []).filter((e) => e.stage === "mask").length;
+  const totalCompactions = report.compactions + maskCount;
+  const compactionNote =
+    maskCount > 0
+      ? [maskCount > 0 && `${maskCount} ${maskCount === 1 ? "mask" : "masks"}`, report.compactions > 0 && `${report.compactions} ${report.compactions === 1 ? "summary" : "summaries"}`]
+          .filter(Boolean)
+          .join("  ")
+      : undefined;
   return (
     <dl className="kpi-grid">
       <Kpi
@@ -19,7 +27,11 @@ export function SessionKpis({ report }: { report: SessionReportData }) {
         value={subagents.started > 0 ? subagents.started : "0"}
         note={subagents.started > 0 && `${dollars(subagents.cost)} (${percent(subagents.share)})`}
       />
-      <Kpi name="Compactions" value={report.compactions.toLocaleString("en-US")} />
+      <Kpi
+        name="Compactions"
+        value={totalCompactions.toLocaleString("en-US")}
+        note={compactionNote}
+      />
       <Kpi
         name="Tools"
         value={tools.calls.toLocaleString("en-US")}

@@ -62,6 +62,7 @@ class Item:
     chars: int | None
     name: str = ""  # tool name (tool_defs, tool_output, response), or the source of an instruction
     label: str = ""  # a short description, such as the command that produced a tool output
+    masked: bool = False  # True for a short placeholder replacing an older cleared tool output
 
 
 @dataclass
@@ -138,6 +139,22 @@ class Agent:
 
 
 @dataclass
+class CompactionEvent:
+    """One compaction that shortened an agent's context (e.g. Stage-1 mask sweep or Stage-2 summary)."""
+
+    agent: str  # "main", or the id of a subagent
+    stage: str  # "mask" or "summary"
+    calls_before: int  # input-bearing calls of `agent` recorded before this compaction
+    used: int = 0  # context tokens that triggered it (0 when unknown)
+    after_estimate: int | None = None  # estimated tokens after compaction, when logged
+    masked: int = 0  # tool outputs cleared (stage == "mask")
+    kept: int | None = None  # messages kept verbatim after a summary
+    replaced: int | None = None  # messages replaced by a summary
+    manual: bool = False  # True for a manual /compact between turns
+    aux_calls: list[int] = field(default_factory=list)  # indices in Session.calls for summary requests
+
+
+@dataclass
 class Session:
     """A session as an adapter reads it: every agent's model calls in the order they were made."""
 
@@ -148,6 +165,7 @@ class Session:
     agents: dict[str, Agent]
     tool_calls: list[ToolCall]
     compactions: int = 0
+    compaction_events: list[CompactionEvent] = field(default_factory=list)
     copied: int = 0  # model calls in the log that are copies of an earlier session's, and counted there
     cwd: str = ""  # the folder the session ran in
     tool_defs_logged: bool = False  # True when the log records each tool definition

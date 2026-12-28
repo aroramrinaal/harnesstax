@@ -182,9 +182,57 @@ def test_two_stage_compaction_mask_and_summary(tmp_path):
     # After mask, Call 3 kept user + assistant tool call (`keep == 2`), and replaced only the masked tool_output + reply!
     assert s.calls[2].keep == 2
     assert s.calls[2].new[0].part == "tool_output" and s.calls[2].new[0].chars == len("[cleared: bash ls]")
+    assert s.calls[2].new[0].masked is True
     # After summary compaction, final main call starts with `summary` (`keep == 0`).
     assert s.calls[4].keep == 0 and s.calls[4].new[0].part == "summary"
     assert any("Context masking ran 1 sweep" in n for n in s.notes)
+
+    rep = analyze(s, split(s))
+    # Masked placeholder stubs must not inflate `tools.outputs` past the real tool calls.
+    assert rep["tools"]["calls"] == 1 and rep["tools"]["outputs"] == 1
+    assert len(rep["compaction_events"]) == 2
+    mask_ev, sum_ev = rep["compaction_events"]
+    assert mask_ev["stage"] == "mask" and mask_ev["before_call"] == 2 and mask_ev["after_call"] == 3
+    assert mask_ev["before"] == 1800 and mask_ev["after"] == 600 and mask_ev["freed"] == 1200 and mask_ev["masked"] == 1
+    assert sum_ev["stage"] == "summary" and sum_ev["before_call"] == 3 and sum_ev["after_call"] == 4
+    assert sum_ev["before"] == 630 and sum_ev["after"] == 500 and sum_ev["manual"] is True and sum_ev["cost"] > 0
+    rendered = report.render(rep)
+    assert "1 compaction (1 mask sweep)" in rendered
+    assert "Compactions: 1 mask (1.8K→600), 1 summary (630→500)." in rendered
+
+
+def test_mask_reused_tool_call_id_only_masks_oldest_unmasked_slot(tmp_path):
+    """When a model reuses a `tool_call_id` (e.g. `call_0`) in a later protected turn, Stage-1 mask must only replace
+    the oldest unmasked slot and leave the newer protected tool output intact."""
+    sys_ref = _blob(tmp_path, "sys")
+    tools_ref = _blob(tmp_path, json.dumps([{"type": "function", "function": {"name": "read", "description": "r", "parameters": {}}}]))
+    sfile = tmp_path / "sessions" / "app-1234567890" / "ses_fe5de1a2b3c4reusedId0001.jsonl"
+    write(sfile, [
+        _header("ses_fe5de1a2b3c4reusedId0001"),
+        {"v": 1, "seq": 2, "t": "2026-12-20T10:00:01Z", "type": "context", "hash": "ctx1", "mode": "plan", "system": sys_ref, "tools": tools_ref},
+        {"v": 1, "seq": 3, "t": "2026-12-20T10:00:01Z", "type": "prompt", "text": "read two", "mode": "plan", "effort": "high"},
+        {"v": 1, "seq": 4, "t": "2026-12-20T10:00:01Z", "type": "message", "message": {"role": "user", "content": "read two"}},
+        _req(5, 1, 1, {"promptTokens": 400, "completionTokens": 20},
+             {"role": "assistant", "content": None, "tool_calls": [{"id": "call_0", "type": "function", "function": {"name": "read", "arguments": '{"path":"a.ts"}'}}]}),
+        {"v": 1, "seq": 6, "t": "2026-12-20T10:00:06Z", "type": "message",
+         "message": {"role": "tool", "tool_call_id": "call_0", "content": "A" * 4000}},
+        _req(7, 2, 3, {"promptTokens": 1800, "cachedTokens": 400, "completionTokens": 20},
+             {"role": "assistant", "content": None, "tool_calls": [{"id": "call_0", "type": "function", "function": {"name": "read", "arguments": '{"path":"b.ts"}'}}]}),
+        {"v": 1, "seq": 8, "t": "2026-12-20T10:00:08Z", "type": "message",
+         "message": {"role": "tool", "tool_call_id": "call_0", "content": "B" * 3000}},
+        {"v": 1, "seq": 9, "t": "2026-12-20T10:00:09Z", "type": "compaction", "turn": 3, "stage": "mask",
+         "used": 2800, "window": 8000, "masked": ["call_0"], "placeholders": {"call_0": "[cleared: read a.ts]"}},
+        _req(10, 3, 5, {"promptTokens": 1500, "cachedTokens": 400, "completionTokens": 20},
+             {"role": "assistant", "content": "done"}),
+        {"v": 1, "seq": 11, "t": "2026-12-20T10:00:11Z", "type": "task_end", "status": "done", "turns": 3, "tools": 2, "durationMs": 9000},
+    ])
+
+    s = mca.load(sfile)
+    # Call 3's new items contain the masked first slot (short) AND the intact second slot (3000 chars)!
+    tool_outputs = [it for it in s.calls[2].new if it.part == "tool_output"]
+    assert len(tool_outputs) == 2
+    assert tool_outputs[0].masked is True and tool_outputs[0].chars == len("[cleared: read a.ts]")
+    assert tool_outputs[1].masked is False and tool_outputs[1].chars == 3000
 
 
 def test_subagents_all_eras_dedup_and_swarm_stays_top_level(tmp_path):

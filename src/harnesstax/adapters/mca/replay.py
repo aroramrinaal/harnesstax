@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ...formatting import dollars, listing
-from ...session import Call, Item, Session, ToolCall
+from ...session import Call, CompactionEvent, Item, Session, ToolCall
 from .. import Interned
 from .messages import Slot, context_items, message_slot, parse_usage, response_items, stored_message_len
 from .pricing import INR_PER_USD, resolve_price
@@ -72,6 +72,7 @@ def load_agent(path: Path, rows: list[dict], header: dict, agent_id: str, role: 
     in_task = False
     prev_items: list[Item] = []
     open_tools: dict[str, ToolCall] = {}
+    agent_input_calls = 0
 
     def diff_items(cur_items: list[Item]) -> tuple[int, list[Item]]:
         nonlocal prev_items
@@ -146,17 +147,19 @@ def load_agent(path: Path, rows: list[dict], header: dict, agent_id: str, role: 
             resp_items = response_items(msg, usage, agent_id, open_tools, session if joined else None)
             call.response = resp_items
             session.calls.append(call)
+            if usage.input:
+                agent_input_calls += 1
 
             if joined:
                 target_slots.append(Slot(resp_items))
 
         elif kind == "compaction":
-            _emit_compaction_requests(r, agent_id, default_provider, default_model, service_tier,
-                                      late_costs, len(prev_items), ts, session, notes)
+            aux_indices = _emit_compaction_requests(r, agent_id, default_provider, default_model, service_tier,
+                                                    late_costs, len(prev_items), ts, session, notes)
             if r.get("error") is not None:
                 continue
-            committed_slots, active_slots = _apply_compaction(r, path, in_task, committed_slots, active_slots,
-                                                              session, notes)
+            committed_slots, active_slots = _apply_compaction(r, path, agent_id, agent_input_calls, aux_indices,
+                                                              in_task, committed_slots, active_slots, session, notes)
 
         elif kind == "task_end":
             if in_task:
@@ -178,8 +181,9 @@ def load_agent(path: Path, rows: list[dict], header: dict, agent_id: str, role: 
 
 def _emit_compaction_requests(row: dict, agent_id: str, default_provider: str, default_model: str,
                               service_tier: str | None, late_costs: dict[str, float],
-                              keep: int, ts: str, session: Session, notes: Notes) -> None:
+                              keep: int, ts: str, session: Session, notes: Notes) -> list[int]:
     """Emit every summary request in a `compaction` line as an `auxiliary` call (even when compaction errored)."""
+    indices: list[int] = []
     for creq in row.get("requests") or []:
         if not isinstance(creq, dict) or not creq.get("usage"):
             continue
@@ -195,42 +199,67 @@ def _emit_compaction_requests(row: dict, agent_id: str, default_provider: str, d
         )
         timing = creq.get("timing")
         ctime = (timing.get("sentAt") if isinstance(timing, dict) else None) or ts
+        indices.append(len(session.calls))
         session.calls.append(Call(agent_id, cmod, cu, [], keep, [], role="auxiliary", time=str(ctime), price=cprice,
                                   provider=cprov))
+    return indices
 
 
-def _apply_compaction(row: dict, path: Path, in_task: bool, committed_slots: list[Slot],
-                      active_slots: list[Slot], session: Session, notes: Notes) -> tuple[list[Slot], list[Slot]]:
+def _apply_compaction(row: dict, path: Path, agent_id: str, calls_before: int, aux_indices: list[int],
+                      in_task: bool, committed_slots: list[Slot], active_slots: list[Slot],
+                      session: Session, notes: Notes) -> tuple[list[Slot], list[Slot]]:
     """Apply Stage-1 `mask` (in-place tool output replacement) or Stage-2 `summary` checkpoint rewrite."""
     stage = row.get("stage")
+    used_raw = row.get("used")
+    used = int(used_raw) if isinstance(used_raw, (int, float)) and used_raw > 0 else 0
+    after_raw = row.get("afterTokens")
+    after_est = int(after_raw) if isinstance(after_raw, (int, float)) and after_raw >= 0 else None
+    manual = bool(row.get("manual"))
     if stage == "mask":
         placeholders = row.get("placeholders") or {}
         if isinstance(placeholders, dict) and placeholders:
             notes.mask_compactions += 1
             target = active_slots if in_task else committed_slots
+            # Replace oldest unmasked occurrence per tool_call_id so reused IDs (e.g. `call_0`) stay protected.
+            remaining = dict(placeholders)
+            masked_count = 0
             for idx, slot in enumerate(target):
-                if slot.tool_call_id and slot.tool_call_id in placeholders:
+                if not remaining:
+                    break
+                if slot.tool_call_id and slot.tool_call_id in remaining:
                     old = slot.items[0] if slot.items else None
-                    replacement = str(placeholders[slot.tool_call_id])
+                    if old and old.masked:
+                        continue
+                    replacement = str(remaining.pop(slot.tool_call_id))
                     target[idx] = Slot(
                         [Item("tool_output", len(replacement),
-                              name=old.name if old else "", label=old.label if old else "")],
+                              name=old.name if old else "", label=old.label if old else "", masked=True)],
                         tool_call_id=slot.tool_call_id,
                     )
+                    masked_count += 1
+            session.compaction_events.append(CompactionEvent(
+                agent=agent_id, stage="mask", calls_before=calls_before, used=used, after_estimate=after_est,
+                masked=masked_count or len(placeholders), manual=manual,
+            ))
     elif stage == "summary":
         session.compactions += 1
         checkpoint = Slot([Item("summary", stored_message_len(path, row.get("message"), notes))])
+        kept_raw = row.get("kept")
+        replaced_raw = row.get("replaced")
+        kept_val = int(kept_raw) if isinstance(kept_raw, int) and kept_raw >= 0 else None
+        replaced_val = int(replaced_raw) if isinstance(replaced_raw, int) and replaced_raw >= 0 else None
         if in_task:
-            kept = row.get("kept")
-            k = min(kept, len(active_slots)) if isinstance(kept, int) and kept > 0 else 0
+            k = min(kept_val, len(active_slots)) if kept_val and kept_val > 0 else 0
             active_slots = [checkpoint] + (active_slots[-k:] if k else [])
         else:
-            replaced = row.get("replaced")
-            if isinstance(replaced, int) and replaced >= 0:
-                rep = min(replaced, len(committed_slots))
+            if replaced_val is not None:
+                rep = min(replaced_val, len(committed_slots))
                 committed_slots = [checkpoint] + committed_slots[rep:]
             else:
-                kept = row.get("kept")
-                k = min(kept, len(committed_slots)) if isinstance(kept, int) and kept > 0 else 0
+                k = min(kept_val, len(committed_slots)) if kept_val and kept_val > 0 else 0
                 committed_slots = [checkpoint] + (committed_slots[-k:] if k else [])
+        session.compaction_events.append(CompactionEvent(
+            agent=agent_id, stage="summary", calls_before=calls_before, used=used, after_estimate=after_est,
+            kept=kept_val, replaced=replaced_val, manual=manual, aux_calls=aux_indices,
+        ))
     return committed_slots, active_slots
