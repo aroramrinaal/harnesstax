@@ -1,0 +1,93 @@
+/* One card per harness, shown for all harnesses. */
+
+.hdeck {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin-top: clamp(18px, 2.6vw, 24px);
+}
+
+.hcard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  text-align: left;
+  transition: background-color 0.14s, border-color 0.14s, transform 0.14s;
+}
+
+.hcard:hover {
+  background: var(--panel-hi);
+  border-color: var(--edge-hi);
+}
+
+.hcard-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hcard-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 13px var(--mono);
+  color: var(--ink-bright);
+}
+
+.hcard-share {
+  font: 400 12px var(--mono);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.hcard-mid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hcard-cost {
+  font: 500 26px / 1 var(--display);
+  letter-spacing: -0.02em;
+  color: var(--ink-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.hcard-stats {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font: 400 11.5px var(--mono);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hcard-bar {
+  display: flex;
+  gap: 2px;
+  height: 7px;
+  border-radius: 2px;
+  background: #242424;
+  overflow: hidden;
+}
+
+.hcard-bar i {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+}
+
+.hcard-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font: 400 11.5px var(--mono);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}

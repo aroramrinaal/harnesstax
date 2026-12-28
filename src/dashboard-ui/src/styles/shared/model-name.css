@@ -1,0 +1,134 @@
+/* "model via provider", its marks, and the list of a session's other models. */
+
+.model-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* "model via provider". Where a column is too narrow for one line, the provider and the chip go on a second. */
+.model-col {
+  display: block;
+  container-type: inline-size;
+}
+
+.model-cell,
+.model-name,
+.model-label,
+.model-via {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.model-cell {
+  position: relative;
+  gap: 4px 10px;
+}
+
+.model-name { gap: 3px 8px; }
+.model-label { gap: 7px; }
+
+.model-via {
+  flex: none;
+  gap: 5px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.via-word { color: var(--ink-3); }
+
+.logo-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.model-via .logo-mark {
+  width: 12px;
+  height: 12px;
+}
+
+.logo-mark.mono {
+  background: currentColor;
+  mask: center / contain no-repeat;
+  -webkit-mask: center / contain no-repeat;
+}
+
+.model-more {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--edge);
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+
+.model-more:hover {
+  border-color: var(--edge-hi);
+  color: var(--ink-bright);
+}
+
+.model-pop {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  grid-template-columns: auto auto auto;
+  width: max-content;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 10px 12px;
+  border: 1px solid var(--edge-hi);
+  background: var(--popover);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+  font-size: 12.5px;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.model-more:hover .model-pop { display: grid; }
+
+/* Above the rows after it. */
+.tk-rows > li:has(.model-more:hover) {
+  position: relative;
+  z-index: 5;
+}
+
+.model-pop-head,
+.model-pop-agents,
+.model-part {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.model-pop-head:not(.right) { grid-column: 1 / 3; }
+.model-pop-head:not(:nth-child(-n + 2)) { margin-top: 6px; }
+
+.model-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 10px;
+  min-width: 0;
+}
+
+.model-part {
+  padding-left: 9px;
+  border-left: 1px solid var(--edge-hi);
+}
+
+@container (max-width: 411px) {
+  .model-cell:has(.model-via) { flex-wrap: wrap; }
+  .model-cell:has(.model-via) > .model-name { display: contents; }
+  .model-cell:has(.model-via) > .model-name > .model-label { flex: 0 0 100%; }
+  .model-cell:has(.model-via) > .model-name > .model-via { margin-left: 21px; }
+}
+
+@media (max-width: 640px) {
+  .dd-btn .model-via:has(.logo-mark) .via-name { display: none; }
+  .dd-list .model-name { flex-wrap: wrap; }
+  .dd-list .model-label { flex: 0 0 100%; }
+  .dd-list .model-via { margin-left: 21px; }
+  .dd-opt:has(.model-via) { min-height: 50px; }
+}

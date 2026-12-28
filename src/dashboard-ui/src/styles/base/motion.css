@@ -1,0 +1,26 @@
+/* Shared keyframes, and the switch that turns motion off. */
+
+@keyframes tk-rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@keyframes tk-fade {
+  from { opacity: 0; }
+}
+
+@keyframes tk-drop {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+@keyframes sheet-in {
+  from { transform: translateX(28px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

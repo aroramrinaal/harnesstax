@@ -1,0 +1,74 @@
+/* One stacked bar of the cost groups: the session page's ribbon and the inspectors' band. */
+
+.ribbon-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: clamp(22px, 3vw, 30px);
+}
+
+.ribbon-bar {
+  display: flex;
+  gap: 2px;
+  height: 24px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #141414;
+}
+
+.ribbon-seg {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  min-width: 3px;
+  font: 600 11px var(--mono);
+  color: #000000;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: default;
+  transition: opacity 0.14s ease-out;
+}
+
+.ribbon-seg.prefix,
+.ribbon-seg.other {
+  color: #ffffff;
+}
+
+.ribbon-bar.dim .ribbon-seg:not(.on) {
+  opacity: 0.24;
+}
+
+.modal-band-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-band {
+  display: flex;
+  gap: 2px;
+  height: 30px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.mseg {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  min-width: 3px;
+  font: 600 11.5px var(--mono);
+  color: #000;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity 0.14s;
+}
+
+.mseg.prefix,
+.mseg.other {
+  color: #fff;
+}
+
+.modal-band.dim .mseg:not(.on) {
+  opacity: 0.25;
+}

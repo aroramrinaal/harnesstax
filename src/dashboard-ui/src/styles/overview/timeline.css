@@ -1,0 +1,54 @@
+/* Spend over time. */
+
+.plot-box {
+  border: 1px solid var(--edge);
+  background: var(--plot);
+  padding: clamp(16px, 2.4vw, 24px);
+}
+
+svg.columns {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.plot-axis {
+  stroke: var(--edge-hi);
+  stroke-width: 1;
+}
+
+.plot-ref {
+  stroke: rgba(255, 255, 255, 0.06);
+  stroke-width: 1;
+}
+
+.plot-tick {
+  fill: var(--ink-3);
+  font: 400 11px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.plot-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.plot-col {
+  transition: opacity 0.14s ease-out;
+}
+
+.plot-col.dim {
+  opacity: 0.3;
+}
+
+.plot-col.on .plot-hit {
+  fill: rgba(255, 255, 255, 0.04);
+}
+
+@media (max-width: 640px) {
+  .plot-box {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

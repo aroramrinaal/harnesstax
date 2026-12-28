@@ -1,0 +1,89 @@
+/* Segmented control with a sliding thumb. */
+
+.seg-switch {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--control);
+  padding: 3px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  flex: none;
+}
+
+.seg-thumb {
+  position: absolute;
+  z-index: 0;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  background: var(--panel-hi);
+  opacity: 0;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.seg-thumb[data-placed="true"] {
+  opacity: 1;
+}
+
+.seg-chip {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 100%;
+  padding: 0 12px;
+  font: 500 12px var(--mono);
+  color: var(--ink-3);
+  white-space: nowrap;
+  transition: color 0.16s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.seg-chip[aria-pressed="true"] {
+  color: var(--ink-bright);
+}
+
+@media (hover: hover) {
+  .seg-chip:hover {
+    color: var(--ink-bright);
+  }
+}
+
+/* On phones a switch never leaves the screen: it scrolls inside its own frame. */
+@media (max-width: 640px) {
+  .seg-switch {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .seg-switch::-webkit-scrollbar {
+    display: none;
+  }
+
+  .seg-chip {
+    flex: none;
+  }
+
+  .seg-chip:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .hero-switch {
+    display: flex;
+    width: 100%;
+  }
+
+  .hero-switch .seg-chip {
+    flex: 1 0 auto;
+    padding: 0 9px;
+    font-size: 11px;
+    gap: 5px;
+  }
+}

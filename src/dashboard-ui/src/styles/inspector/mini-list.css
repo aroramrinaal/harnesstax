@@ -1,0 +1,54 @@
+/* Compact rows in the inspectors. */
+
+.mini-row.is-waste {
+  color: var(--waste);
+}
+
+.mini-row.is-waste .mono-strong {
+  color: var(--waste);
+}
+
+.mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mini-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) 74px 52px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  font: 400 12.5px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tool-mini-row {
+  grid-template-columns: minmax(120px, 190px) minmax(0, 1fr) 52px 72px;
+}
+
+.output-mini-row {
+  grid-template-columns: minmax(0, 1fr) 72px 44px 72px;
+}
+
+.unused-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .mini-row,
+  .tool-mini-row,
+  .output-mini-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .mini-row .bar-track {
+    display: none;
+  }
+}

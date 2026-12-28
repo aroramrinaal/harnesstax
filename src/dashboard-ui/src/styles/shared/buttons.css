@@ -1,0 +1,96 @@
+/* Buttons: ghost, icon, and the live session's refresh. */
+
+.live-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--control);
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  font: 500 12px var(--mono);
+  color: var(--ink-bright);
+  cursor: pointer;
+  transition: background-color 0.14s, border-color 0.14s, opacity 0.14s;
+}
+
+.live-refresh-btn:hover:not(:disabled) {
+  background: var(--panel-hi);
+  border-color: var(--edge-hi);
+}
+
+.live-refresh-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dot-live {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--output);
+  flex: none;
+}
+
+.btn-ghost {
+  height: var(--control);
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  font: 400 12.5px var(--mono);
+  color: var(--ink-2);
+  transition: color 0.12s, border-color 0.12s, background-color 0.12s;
+}
+
+.btn-ghost.sm {
+  height: var(--control-sm);
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.btn-ghost:hover {
+  color: var(--ink-bright);
+  border-color: var(--edge-hi);
+  background: var(--panel-hi);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  color: var(--ink-2);
+  font: 500 13px var(--mono);
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--panel-hi);
+  border-color: var(--edge-hi);
+  color: var(--ink-bright);
+}
+
+.icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.icon-btn.close {
+  margin-left: 4px;
+}
+
+/* A finger-sized area around the small icon buttons, which keep their looks: up to each other's edge, no further. */
+@media (pointer: coarse) {
+  .icon-btn {
+    position: relative;
+  }
+
+  .icon-btn::after {
+    content: "";
+    position: absolute;
+    inset: -8px -3px;
+  }
+}

@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useThumb } from "../hooks/useThumb";
 
 export interface DockSection {
   id: string;
@@ -14,18 +15,7 @@ export function SectionDock({ sections, revealAfter }: { sections: DockSection[]
   const [shown, setShown] = useState(false);
   const [active, setActive] = useState(0);
   const rowRef = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState<{ x: number; w: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const place = () => {
-      const btn = rowRef.current?.querySelectorAll<HTMLButtonElement>("button")[active];
-      if (btn) setBox({ x: btn.offsetLeft, w: btn.offsetWidth });
-    };
-    place();
-    const ro = new ResizeObserver(place);
-    if (rowRef.current) ro.observe(rowRef.current);
-    return () => ro.disconnect();
-  }, [active, sections]);
+  const thumb = useThumb(rowRef, active, sections);
 
   useEffect(() => {
     let lands: number[] = [];
@@ -103,12 +93,7 @@ export function SectionDock({ sections, revealAfter }: { sections: DockSection[]
   return (
     <nav className="dock" data-shown={shown ? "true" : "false"} aria-label="Sections">
       <div ref={rowRef} className="dock-switch">
-        <span
-          className="dock-thumb"
-          data-placed={box !== null ? "true" : undefined}
-          style={box ? { width: box.w, transform: `translate3d(${box.x}px, 0, 0)` } : undefined}
-          aria-hidden="true"
-        />
+        <span className="dock-thumb" {...thumb} aria-hidden="true" />
         {sections.map((sec, i) => (
           <button
             key={sec.id}

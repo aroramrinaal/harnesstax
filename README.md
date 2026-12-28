@@ -122,6 +122,16 @@ npm run build      # node build.mjs: writes src/harnesstax/dashboard_assets/bund
 npm run typecheck  # tsc --noEmit
 ```
 
+| In `src/dashboard-ui/src/` | Holds |
+| --- | --- |
+| `overview/` | the page over every session |
+| `session/` | the page of one session |
+| `inspector/` | the slide-over that shows a session or a subagent run |
+| `components/`, `hooks/` | what more than one of those uses |
+| `lib/` | formatting, cost groups, harness colours and logos: no React |
+| `types.ts` | the data that `dashboard.py` embeds in the page |
+| `styles/` | one file per piece, in the same folders; `index.css` sets their order, and each file holds its own breakpoints |
+
 ## Citation
 
 If you use HarnessTax, please cite our [paper](https://arxiv.org/abs/2612.05657):

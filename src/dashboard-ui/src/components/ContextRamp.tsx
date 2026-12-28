@@ -1,9 +1,10 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
-import { dollars, shortNumber } from "../format";
-import type { SessionReportData } from "../types";
+import { useId, useRef } from "react";
+import { useWidth } from "../hooks/useWidth";
+import { dollars, shortNumber } from "../lib/format";
+import type { ContextGrowth } from "../types";
 
 interface ContextRampProps {
-  growth: NonNullable<SessionReportData["growth"]>;
+  growth: ContextGrowth;
   title?: string;
 }
 
@@ -14,18 +15,8 @@ interface ContextRampProps {
 export function ContextRamp({ growth, title = "Context growth" }: ContextRampProps) {
   const gradId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
-  const [W, setW] = useState(440);
-
   // Drawn at the card's own width, so that the labels keep one size in every layout.
-  useLayoutEffect(() => {
-    const svg = svgRef.current;
-    if (!svg) return;
-    const measure = () => setW(Math.max(240, Math.round(svg.getBoundingClientRect().width)));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(svg);
-    return () => ro.disconnect();
-  }, []);
+  const W = Math.max(240, useWidth(svgRef, 440));
 
   const first = Math.max(1, growth.first_input);
   const last = Math.max(1, growth.last_input);

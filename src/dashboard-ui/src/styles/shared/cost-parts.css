@@ -1,0 +1,187 @@
+/* Cost cards: one per group, with its parts. */
+
+.parts-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.part-card {
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  padding: 12px 14px;
+  transition: border-color 0.14s, background-color 0.14s, opacity 0.15s;
+}
+
+.parts-grid.synced .part-card:not(.lit) {
+  opacity: 0.45;
+}
+
+.part-card.top,
+.part-card.lit {
+  border-color: var(--edge-hi);
+}
+
+.part-card.lit {
+  background: var(--panel-hi);
+}
+
+.part-card:hover {
+  border-color: var(--edge-hi);
+}
+
+.part-head {
+  display: grid;
+  grid-template-columns: minmax(170px, 260px) minmax(0, 1fr) 88px 56px;
+  align-items: center;
+  gap: 16px;
+}
+
+.part-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 14px var(--mono);
+  color: var(--ink-bright);
+  min-width: 0;
+}
+
+.part-bar,
+.sub-bar {
+  display: block;
+  height: 8px;
+  border-radius: 2px;
+  background: #262626;
+  overflow: hidden;
+}
+
+.sub-bar {
+  height: 5px;
+  background: #202020;
+}
+
+.part-fill,
+.sub-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sub-fill {
+  opacity: 0.72;
+}
+
+.sub-fill.waste {
+  opacity: 0.95;
+}
+
+.part-cost {
+  font: 600 13px var(--mono);
+  color: var(--ink-bright);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.part-share {
+  font: 500 12px var(--mono);
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.part-share.pill {
+  display: inline-block;
+  justify-self: end;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-weight: 600;
+  color: #000;
+}
+
+.part-share.pill.prefix {
+  color: #fff;
+}
+
+.part-subs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-left: 19px;
+}
+
+.part-sub {
+  display: grid;
+  grid-template-columns: minmax(151px, 241px) minmax(0, 1fr) 88px 56px;
+  align-items: center;
+  gap: 16px;
+  font: 400 12.5px var(--mono);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.part-sub.is-waste {
+  color: var(--waste);
+}
+
+.part-sub.is-waste .sub-name {
+  padding-left: 14px;
+}
+
+.sub-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.sub-cost,
+.sub-share {
+  text-align: right;
+}
+
+.sub-share {
+  color: var(--ink-3);
+}
+
+.part-sub.is-waste .sub-share {
+  color: var(--waste);
+}
+
+.parts-grid.compact .part-head {
+  grid-template-columns: minmax(140px, 210px) minmax(0, 1fr) 74px 48px;
+  gap: 12px;
+}
+
+.parts-grid.compact .part-sub {
+  grid-template-columns: minmax(121px, 191px) minmax(0, 1fr) 74px 48px;
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .part-head,
+  .parts-grid.compact .part-head {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto;
+    gap: 8px 10px;
+  }
+
+  .part-title { grid-column: 1; grid-row: 1; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
+  .part-cost { grid-column: 2; grid-row: 1; }
+  .part-share { grid-column: 3; grid-row: 1; }
+  .part-bar { grid-column: 1 / -1; grid-row: 2; height: 6px; }
+  .part-subs { padding-left: 10px; }
+
+  .part-sub,
+  .parts-grid.compact .part-sub {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px 10px;
+  }
+
+  .sub-bar { display: none; }
+
+  .parts-grid {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

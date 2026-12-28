@@ -1,0 +1,71 @@
+/* Tools tables: the overview's, and one session's. */
+
+.tools-table .tk-thead,
+.tools-row {
+  grid-template-columns: 32px minmax(0, 1.4fr) minmax(0, 1.8fr) 76px 72px 84px;
+}
+
+.tool-name {
+  display: flex;
+  align-items: center;
+  font: 500 13.5px var(--mono);
+  color: var(--ink-bright);
+  min-width: 0;
+}
+
+.session-tools-table .tk-thead,
+.session-tools-row {
+  grid-template-columns: 32px minmax(0, 1.4fr) minmax(0, 2fr) 72px 88px;
+}
+
+@media (max-width: 640px) {
+  .session-tools-row {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 8px 10px;
+    padding: 12px;
+  }
+
+  .session-tools-row .rank { grid-column: 1; grid-row: 1; }
+  .session-tools-row .tool-name { grid-column: 2; grid-row: 1; }
+  .session-tools-row .mono-strong { grid-column: 3; grid-row: 1; }
+  .session-tools-row .bar-track { grid-column: 2 / 4; grid-row: 2; height: 6px; }
+  .session-tools-row > :nth-child(4) { display: none; }
+}
+
+@media (max-width: 900px) {
+  .tools-table .tk-thead,
+  .tools-row {
+    grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 1fr) 64px 72px;
+  }
+
+  .tools-table .tk-thead > :nth-child(4),
+  .tools-row > :nth-child(4) {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .tools-row {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 8px 10px;
+    padding: 12px;
+  }
+
+  .tools-row .rank { grid-column: 1; grid-row: 1; }
+  .tools-row .tool-name { grid-column: 2; grid-row: 1; }
+  .tools-row .mono-strong { grid-column: 3; grid-row: 1; }
+  .tools-row .bar-track { grid-column: 2 / 4; grid-row: 2; height: 6px; }
+
+  .tools-row > :nth-child(4),
+  .tools-row > :nth-child(5) { display: none; }
+}
+
+/* The smallest phones: tighter, so the filter's three counted labels fit without scrolling. */
+@media (max-width: 374px) {
+  .tools-switch .seg-chip {
+    padding: 0 7px;
+    font-size: 11px;
+  }
+}
