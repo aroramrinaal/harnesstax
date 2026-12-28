@@ -33,7 +33,7 @@ function modelChoices(rows: SessionListRow[]): DropdownOption<string>[] {
 
 /** The sessions that match the search and the model picked, in order, and the page of them shown. */
 export function useSessionFilters(rows: SessionListRow[], pageSize: number) {
-  const [sortBy, setSortBy] = useState<SessionSort>("cost");
+  const [sortBy, setSortBy] = useState<SessionSort>("date");
   const [model, setModel] = useState("all");
   const [query, setQuery] = useState("");
   const [pageNo, setPage] = useState(0);
