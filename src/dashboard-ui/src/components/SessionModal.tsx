@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { dollars, fullDate, heroDollars, percent, plural, shortId, shortNumber, toolLabel } from "../format";
 import { GROUPS, harnessColor, type GroupKey, type SessionReportData } from "../types";
 import { CostBreakdown } from "./CostBreakdown";
+import { ModelTags } from "./ModelName";
 
 interface SessionModalProps {
   report: SessionReportData;
@@ -140,11 +141,7 @@ export function SessionModal({
             <div className="modal-meta">
               {report.cwd && <span className="modal-path" title={report.cwd}>{report.cwd}</span>}
               {report.models.length > 0 && (
-                <div className="model-tags">
-                  {report.models.map((m) => (
-                    <span key={m} className="tag-mono">{m}</span>
-                  ))}
-                </div>
+                <ModelTags uses={report.model_uses} />
               )}
             </div>
           </div>

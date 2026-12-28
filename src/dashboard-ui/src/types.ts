@@ -2,6 +2,13 @@
 
 export type GroupKey = "prefix" | "user" | "context" | "other" | "output";
 
+/** A model with the provider that served it ("" when the log does not say), the most called first. */
+export interface ModelUse {
+  model: string;
+  provider: string;
+  calls: number;
+}
+
 export interface PartRow {
   part: string;
   label: string;
@@ -70,6 +77,7 @@ export interface SessionListRow {
   cwd: string;
   started: string;
   models: string[];
+  model_uses: ModelUse[];
   total: number;
   calls: number;
   groups: Record<GroupKey, number>;
@@ -105,6 +113,7 @@ export interface SessionReportData {
   ended: string;
   unit: string;
   models: string[];
+  model_uses: ModelUse[];
   total: number;
   parts: PartRow[];
   roles: Record<string, { calls: number; cost: number }>;
@@ -165,6 +174,7 @@ export interface SubagentRunRow {
   parent: string;
   description: string;
   models: string[];
+  model_uses: ModelUse[];
   calls: number;
   tool_calls: number;
   cost: number;

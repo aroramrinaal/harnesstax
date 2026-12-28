@@ -370,3 +370,34 @@ def test_overview_dashboard_trash_index_and_short_id(tmp_path):
     html_text = dpath.read_text()
     assert "MCA" in html_text
     assert report.short_id(sid) == sid[:20] and len(report.short_id(sid)) == 20
+
+
+def test_the_provider_of_each_model_reaches_the_dashboard(tmp_path):
+    """One model called through two providers is listed once for each. A request with no provider of its own takes the
+    session's, and `models`, which MCA's `/ht` reads, stays a list of ids."""
+    usage = {"promptTokens": 1000, "completionTokens": 100}
+    reply = {"role": "assistant", "content": "hi"}
+    model = "deepseek/deepseek-v4.1-flash-1214"
+    inherits = _req(6, 3, 1, usage, reply, model=model)
+    del inherits["provider"]
+    sid = "ses_fe5de1a2b3c4providers00001"
+    write(tmp_path / "sessions" / "app-1234567890" / f"{sid}.jsonl", [
+        _header(sid, provider="openrouter", model=model),
+        {"v": 1, "seq": 2, "t": "2026-12-20T10:00:01Z", "type": "prompt", "text": "hi", "mode": "build", "effort": "high"},
+        {"v": 1, "seq": 3, "t": "2026-12-20T10:00:01Z", "type": "message", "message": {"role": "user", "content": "hi"}},
+        _req(4, 1, 1, usage, reply, provider="openrouter", model=model),
+        _req(5, 2, 1, usage, reply, provider="deepseek", model=model),
+        inherits,
+        {"v": 1, "seq": 7, "t": "2026-12-20T10:00:07Z", "type": "compaction", "turn": 4, "stage": "summary", "used": 9,
+         "window": 10, "error": "x", "requests": [{"provider": "fireworks", "model": "accounts/fireworks/models/m",
+                                                   "effort": "high", "finishReason": "stop", "usage": usage}]},
+    ])
+
+    sums, _, _ = cli.everything([tmp_path], tmp_path / "dashboard.html")
+    [row] = sums["all"]["sessions_list"]
+    assert row["models"] == [model, "accounts/fireworks/models/m"]
+    assert row["model_uses"] == [
+        {"model": model, "provider": "openrouter", "calls": 2},
+        {"model": "accounts/fireworks/models/m", "provider": "fireworks", "calls": 1},
+        {"model": model, "provider": "deepseek", "calls": 1},
+    ]

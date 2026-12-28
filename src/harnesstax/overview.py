@@ -26,7 +26,7 @@ from .formatting import (COST, END, PALETTES, SHARE, SQUADS, dollars, foreground
 from .report import calls
 from .session import GROUP_LABELS, LABELS, PARTS, group
 
-CACHE_VERSION = 10  # raise it when the report's data changes, so that cached reports are made again (10: a call copied into several logs counts once)
+CACHE_VERSION = 11  # raise it when the report's data changes, so that cached reports are made again (11: the provider of each model)
 HARNESS_ORDER = ("Claude Code", "Codex", "Pi", "MCA", "Antigravity")
 WORKERS = 8  # at most this many processes read logs at once
 # The table of harnesses: the width of the harness's name (with its indent), then each column's name and width. The
@@ -268,7 +268,7 @@ def _merge(tables: list[dict]) -> dict:
 def _row(r: dict) -> dict:
     """What the dashboard lists about a session."""
     return {"harness": r["harness"], "session": r["session"], "path": r["path"], "cwd": r["cwd"],
-            "started": r["started"], "models": r["models"], "total": r["total"],
+            "started": r["started"], "models": r["models"], "model_uses": r["model_uses"], "total": r["total"],
             "calls": calls(r),
             "groups": {g: _group(r, g) for g in GROUP_LABELS}}
 

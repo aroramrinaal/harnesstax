@@ -3,6 +3,7 @@ import { dollars, heroDollars, percent, plural, shortId, toolLabel } from "../fo
 import { GROUPS, type GroupKey, type SubagentRunRow } from "../types";
 import { ContextRamp } from "./ContextRamp";
 import { CostBreakdown } from "./CostBreakdown";
+import { ModelTags } from "./ModelName";
 
 interface SubagentModalProps {
   run: SubagentRunRow;
@@ -134,11 +135,7 @@ export function SubagentModal({
             <div className="modal-meta">
               {run.description && <span className="modal-path">{run.description}</span>}
               {run.models.length > 0 && (
-                <div className="model-tags">
-                  {run.models.map((m) => (
-                    <span key={m} className="tag-mono">{m}</span>
-                  ))}
-                </div>
+                <ModelTags uses={run.model_uses} />
               )}
             </div>
           </div>

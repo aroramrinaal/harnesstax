@@ -1006,7 +1006,7 @@ svg.columns {
   align-items: center;
   gap: 8px;
   min-width: 180px;
-  max-width: 260px;
+  max-width: 360px;
   height: var(--control);
   padding: 0 12px;
   border: 1px solid var(--edge);
@@ -1046,7 +1046,7 @@ svg.columns {
   top: calc(100% + 6px);
   right: 0;
   z-index: 40;
-  width: max(100%, 300px);
+  width: max(100%, 380px);
   max-height: min(380px, 65vh);
   margin: 0;
   padding: 6px;
@@ -1221,12 +1221,12 @@ svg.columns {
 
 .sessions-table .tk-thead,
 .session-row {
-  grid-template-columns: 104px minmax(0, 1.3fr) minmax(0, 1fr) 64px 92px 84px 18px;
+  grid-template-columns: 104px minmax(0, 1fr) minmax(0, 1.35fr) 64px 92px 84px 18px;
 }
 
 .sessions-table.with-harness .tk-thead,
 .sessions-table.with-harness .session-row {
-  grid-template-columns: 122px 104px minmax(0, 1.2fr) minmax(0, 1fr) 60px 88px 82px 18px;
+  grid-template-columns: 122px 104px minmax(0, 1fr) minmax(0, 1.5fr) 60px 88px 82px 18px;
 }
 
 .s-harness {
@@ -1552,7 +1552,7 @@ svg.columns {
 
 .subruns-table .tk-thead,
 .subrun-row {
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 92px 68px 56px 76px 18px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 92px 68px 56px 76px 18px;
 }
 
 .subrun-row {
@@ -1855,6 +1855,58 @@ svg.columns {
   background: var(--panel);
   font: 400 11.5px / 1.3 var(--mono);
   color: var(--ink-2);
+}
+
+/* A model: its lab's mark and short name, then its provider's. The name gives way first when room is short. */
+.model-cell,
+.model-name,
+.provider-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.model-cell { gap: 8px; }
+.model-name { gap: 7px; }
+
+.provider-name {
+  flex: none;
+  gap: 5px;
+  margin-left: 3px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.logo-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.provider-name .logo-mark {
+  width: 11px;
+  height: 11px;
+}
+
+/* Where room is short the provider is its mark alone, so that the end of the model's name, often its date, shows. */
+@media (max-width: 1160px) {
+  .with-harness .provider-name:has(.logo-mark) > span:last-child { display: none; }
+}
+
+@media (max-width: 640px) {
+  .dd .provider-name:has(.logo-mark) > span:last-child { display: none; }
+}
+
+.logo-mark.mono {
+  background: currentColor;
+  mask: center / contain no-repeat;
+  -webkit-mask: center / contain no-repeat;
+}
+
+.model-more {
+  flex: none;
+  font-size: 11px;
+  color: var(--ink-3);
 }
 
 .modal-band-wrap {

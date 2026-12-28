@@ -122,3 +122,8 @@ export function textOn(hex: string): string {
   const b = parseInt(hex.slice(5, 7), 16) / 255;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#000000" : "#ffffff";
 }
+
+/** A model id without its path or Tinker's serving suffix: `accounts/fireworks/models/kimi-k3p1-pro` -> `kimi-k3p1-pro`. */
+export function modelShort(id: string): string {
+  return id.replace(/:peft:.*$/, "").replace(/\/+$/, "").split("/").pop() || id;
+}

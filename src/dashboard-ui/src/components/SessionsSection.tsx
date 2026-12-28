@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { dollars, fullDate, projectShort, shortId } from "../format";
-import { GROUPS, harnessColor, type SessionListRow, type SessionReportData } from "../types";
+import { dollars, fullDate, modelShort, projectShort, shortId } from "../format";
+import { GROUPS, harnessColor, type ModelUse, type SessionListRow, type SessionReportData } from "../types";
 import { Dropdown } from "./Dropdown";
+import { ModelCell, ModelName, modelTitle } from "./ModelName";
 import { SegmentedSwitch } from "./SegmentedSwitch";
 import { SessionModal } from "./SessionModal";
 
@@ -12,6 +13,9 @@ interface SessionsSectionProps {
 }
 
 const PAGE_SIZE = 15;
+
+/** What the model filter picks: one model from one provider. */
+const useKey = (use: ModelUse) => `${use.provider} ${use.model}`;
 
 function pageWindow(current: number, total: number): (number | null)[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i);
@@ -28,16 +32,25 @@ export function SessionsSection({ rows, reports, showHarnessCol }: SessionsSecti
   const [openPath, setOpenPath] = useState<string | null>(null);
 
   const modelOptions = useMemo(() => {
-    const counts = new Map<string, number>();
+    const found = new Map<string, { use: ModelUse; sessions: number }>();
     for (const r of rows) {
-      for (const m of new Set(r.models)) {
-        counts.set(m, (counts.get(m) ?? 0) + 1);
+      for (const use of r.model_uses) {
+        const entry = found.get(useKey(use)) ?? { use, sessions: 0 };
+        entry.sessions += 1;
+        found.set(useKey(use), entry);
       }
     }
-    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const sorted = [...found.entries()].sort(
+      ([, a], [, b]) => b.sessions - a.sessions || modelShort(a.use.model).localeCompare(modelShort(b.use.model)),
+    );
     return [
       { value: "all", label: "All models", meta: `${rows.length}` },
-      ...sorted.map(([m, c]) => ({ value: m, label: m, meta: `${c}` })),
+      ...sorted.map(([key, { use, sessions }]) => ({
+        value: key,
+        label: modelTitle({ ...use, model: modelShort(use.model) }),
+        content: <ModelName use={use} />,
+        meta: `${sessions}`,
+      })),
     ];
   }, [rows]);
 
@@ -52,13 +65,13 @@ export function SessionsSection({ rows, reports, showHarnessCol }: SessionsSecti
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = rows.filter((r) => {
-      if (modelFilter !== "all" && !r.models.includes(modelFilter)) return false;
+      if (modelFilter !== "all" && !r.model_uses.some((use) => useKey(use) === modelFilter)) return false;
       if (!q) return true;
       return (
         r.cwd.toLowerCase().includes(q) ||
         r.session.toLowerCase().includes(q) ||
         r.harness.toLowerCase().includes(q) ||
-        r.models.some((m) => m.toLowerCase().includes(q))
+        r.model_uses.some((use) => modelTitle(use).toLowerCase().includes(q))
       );
     });
     return [...list].sort((a, b) =>
@@ -148,8 +161,8 @@ export function SessionsSection({ rows, reports, showHarnessCol }: SessionsSecti
                 <span className="s-project truncate" title={row.cwd || row.session}>
                   {row.cwd ? projectShort(row.cwd, 34) : shortId(row.session)}
                 </span>
-                <span className="s-model mono-dim truncate" title={row.models.join(", ")}>
-                  {row.models.length > 0 ? row.models.join(", ") : "—"}
+                <span className="s-model mono-dim">
+                  <ModelCell uses={row.model_uses} />
                 </span>
                 <span className="s-calls mono-dim right">{row.calls.toLocaleString("en-US")}</span>
                 <span className="s-split" aria-hidden="true">

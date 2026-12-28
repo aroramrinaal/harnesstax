@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 export interface DropdownOption<T extends string> {
   value: T;
   label: string;
   dot?: string;
+  /** Drawn in place of `label`, which still names the option for type-ahead and screen readers. */
+  content?: ReactNode;
   meta?: string;
 }
 
@@ -109,7 +111,7 @@ export function Dropdown<T extends string>({
         onKeyDown={onKey}
       >
         {current?.dot && <span className="dot-brand" style={{ background: current.dot }} aria-hidden="true" />}
-        <span className="dd-val">{current?.label ?? ""}</span>
+        <span className="dd-val">{current?.content ?? current?.label ?? ""}</span>
         <svg className={`dd-chev${open ? " open" : ""}`} width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
@@ -132,12 +134,13 @@ export function Dropdown<T extends string>({
               data-index={i}
               role="option"
               aria-selected={i === selected}
+              aria-label={o.content ? `${o.label}${o.meta ? `, ${o.meta}` : ""}` : undefined}
               className={`dd-opt${i === active ? " active" : ""}`}
               onPointerMove={() => setActive(i)}
               onClick={() => pick(i)}
             >
               {o.dot && <span className="dot-brand" style={{ background: o.dot }} aria-hidden="true" />}
-              <span className="dd-val">{o.label}</span>
+              <span className="dd-val">{o.content ?? o.label}</span>
               {o.meta && <span className="dd-meta">{o.meta}</span>}
               <svg className="dd-check" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
                 {i === selected && <path d="m2.5 6.2 2.3 2.3 4.7-5" fill="none" stroke="currentColor" strokeWidth="1.5" />}

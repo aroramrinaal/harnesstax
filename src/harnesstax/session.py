@@ -111,6 +111,7 @@ class Call:
     role: str = "main"  # main, subagent or auxiliary (compaction and other harness requests)
     time: str = ""
     price: Price | None = None  # set by an adapter whose log records the price; otherwise looked up by model
+    provider: str = ""  # who served the model, such as "openrouter", when the log records it
 
 
 @dataclass

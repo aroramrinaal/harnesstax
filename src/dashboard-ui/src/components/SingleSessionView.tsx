@@ -15,6 +15,7 @@ import { Notes } from "./Notes";
 import { SectionDock, type DockSection } from "./SectionDock";
 import { SegmentedSwitch } from "./SegmentedSwitch";
 import { SubagentModal } from "./SubagentModal";
+import { ModelCell, ModelTags } from "./ModelName";
 
 interface SingleSessionViewProps {
   report: SessionReportData;
@@ -276,11 +277,7 @@ export function SingleSessionView({ report: initialReport, made: initialMade, li
                     </span>
                   )}
                   {report.models.length > 0 && (
-                    <div className="model-tags">
-                      {report.models.map((m) => (
-                        <span key={m} className="tag-mono">{m}</span>
-                      ))}
-                    </div>
+                    <ModelTags uses={report.model_uses} />
                   )}
                   {roleParts.length > 1 && (
                     <div className="role-pills">
@@ -671,8 +668,8 @@ export function SingleSessionView({ report: initialReport, made: initialMade, li
                               {run.description || shortId(run.id)}
                             </span>
                           </span>
-                          <span className="mono-dim truncate" title={run.models.join(", ")}>
-                            {run.models.length > 0 ? run.models.join(", ") : "—"}
+                          <span className="mono-dim">
+                            <ModelCell uses={run.model_uses} />
                           </span>
                           <span className="s-split" aria-hidden="true">
                             {run.cost > 0 &&

@@ -29,6 +29,8 @@ that page with `--open --live --port 0` and stops it again; a page it did not st
 ## Gotchas
 
 - MCA and Pi transcripts both open with a `session` line. MCA's has an `mca` field or an id that starts with `ses_`.
+- MCA logs the provider next to the model on every request. The dashboard shows both, since a model id alone does not
+  say who served it: `google/...` can come through OpenRouter.
 - `promptTokens` already includes cached and cache-write tokens. Subtract them to get fresh input.
 - A failed or canceled task leaves the context unless it was kept, but its calls were still billed.
 - Compaction has two stages: `mask` swaps old tool outputs for short placeholders, `summary` replaces old messages.

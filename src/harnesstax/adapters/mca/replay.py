@@ -139,7 +139,8 @@ def load_agent(path: Path, rows: list[dict], header: dict, agent_id: str, role: 
 
             timing = r.get("timing")
             call_time = (timing.get("sentAt") if isinstance(timing, dict) else None) or ts
-            call = Call(agent_id, req_model, usage, prefix, keep, new, role=role, time=str(call_time), price=call_price)
+            call = Call(agent_id, req_model, usage, prefix, keep, new, role=role, time=str(call_time), price=call_price,
+                        provider=req_provider)
             msg = r.get("message") if isinstance(r.get("message"), dict) else {}
             joined = r.get("joined") is not False and not partial
             resp_items = response_items(msg, usage, agent_id, open_tools, session if joined else None)
@@ -194,7 +195,8 @@ def _emit_compaction_requests(row: dict, agent_id: str, default_provider: str, d
         )
         timing = creq.get("timing")
         ctime = (timing.get("sentAt") if isinstance(timing, dict) else None) or ts
-        session.calls.append(Call(agent_id, cmod, cu, [], keep, [], role="auxiliary", time=str(ctime), price=cprice))
+        session.calls.append(Call(agent_id, cmod, cu, [], keep, [], role="auxiliary", time=str(ctime), price=cprice,
+                                  provider=cprov))
 
 
 def _apply_compaction(row: dict, path: Path, in_task: bool, committed_slots: list[Slot],
