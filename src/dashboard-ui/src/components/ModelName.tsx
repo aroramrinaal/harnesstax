@@ -1,6 +1,6 @@
 import { Fragment } from "react";
-import { modelShort, plural } from "../format";
-import { modelLogo, providerInfo, type Logo } from "../logos";
+import { modelShort, plural } from "../lib/format";
+import { modelLogo, providerInfo, type Logo } from "../lib/logos";
 import type { ModelUse } from "../types";
 
 export function LogoMark({ logo }: { logo: Logo }) {
@@ -52,7 +52,8 @@ const ROLES = [
   { key: "auxiliary", heading: "Compaction", tag: "compaction" },
 ] as const;
 
-const useKey = (use: ModelUse) => `${use.provider} ${use.model}`;
+/** One model from one provider. */
+export const modelKey = (use: ModelUse) => `${use.provider} ${use.model}`;
 
 /** A session's models under who ran them. One that the main agent and subagents both ran is under each, with its calls there. */
 function ModelsByRole({ uses }: { uses: ModelUse[] }) {
@@ -66,7 +67,7 @@ function ModelsByRole({ uses }: { uses: ModelUse[] }) {
             <span className="model-pop-head">{heading}</span>
             <span className="model-pop-head right">Calls</span>
             {ran.map((use) => (
-              <Fragment key={useKey(use)}>
+              <Fragment key={modelKey(use)}>
                 <ModelName use={use} />
                 <span className="model-pop-agents">
                   {key === "subagent" &&
@@ -109,7 +110,7 @@ export function ModelTags({ uses }: { uses: ModelUse[] }) {
   return (
     <div className="model-tags">
       {uses.map((use) => (
-        <span key={useKey(use)} className="tag-mono model-tag">
+        <span key={modelKey(use)} className="tag-mono model-tag">
           <ModelName use={use} />
           {mixed && <span className="model-part">{part(use)}</span>}
         </span>

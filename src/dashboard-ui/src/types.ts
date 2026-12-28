@@ -22,10 +22,9 @@ export interface PartRow {
   reasoning?: number;
 }
 
-export interface ToolSummaryRow {
+/** What one tool cost: its definition in every request, the calls the model wrote, and their outputs. */
+export interface ToolCosts {
   name: string;
-  declared: number;
-  called: number;
   calls: number;
   definition_cost: number;
   calls_cost: number;
@@ -33,14 +32,14 @@ export interface ToolSummaryRow {
   cost: number;
 }
 
-export interface SessionToolRow {
-  name: string;
+export interface ToolSummaryRow extends ToolCosts {
+  /** Sessions that declared it, and sessions that called it. */
+  declared: number;
+  called: number;
+}
+
+export interface SessionToolRow extends ToolCosts {
   source: string;
-  calls: number;
-  definition_cost: number;
-  calls_cost: number;
-  outputs_cost: number;
-  cost: number;
 }
 
 export interface NeverCalledTool {
@@ -108,6 +107,55 @@ export interface HarnessSum {
   sessions_list: SessionListRow[];
 }
 
+export interface FirstRequest {
+  tokens: number;
+  by_part: Record<string, number>;
+  tools_declared: number;
+  tool_tokens_by_source: Record<string, number>;
+  instructions_by_source: Record<string, number>;
+  mid_conversation: boolean;
+}
+
+export interface SessionTools {
+  declared: number | null;
+  count: number | null;
+  calls: number;
+  cost: number;
+  share: number;
+  by_tool: SessionToolRow[];
+  never_called: NeverCalledTool[] | null;
+  never_called_cost: number;
+  never_called_share: number;
+  unused_servers: Record<string, { tools: number; cost: number; called: boolean }>;
+  outputs: number;
+  mean_sends: number;
+  costliest_outputs: CostliestOutput[];
+}
+
+export interface ContextGrowth {
+  calls: number;
+  crossover_call: number | null;
+  prefix_cost: number;
+  context_cost: number;
+  first_input: number;
+  last_input: number;
+  max_input: number;
+}
+
+export interface SessionSubagents {
+  started: number;
+  calls: number;
+  cost: number;
+  share: number;
+  by_type: Record<string, SubagentTypeRow>;
+  runs?: SubagentRunRow[];
+  repeated_tool_calls: number;
+  repeated_output_cost: number;
+  repeat_examples: string[];
+  unpriced: number;
+  unpriced_models: string[];
+}
+
 export interface SessionReportData {
   harness: string;
   session: string;
@@ -121,51 +169,10 @@ export interface SessionReportData {
   total: number;
   parts: PartRow[];
   roles: Record<string, { calls: number; cost: number }>;
-  first_request: {
-    tokens: number;
-    by_part: Record<string, number>;
-    tools_declared: number;
-    tool_tokens_by_source: Record<string, number>;
-    instructions_by_source: Record<string, number>;
-    mid_conversation: boolean;
-  } | null;
-  tools: {
-    declared: number | null;
-    count: number | null;
-    calls: number;
-    cost: number;
-    share: number;
-    by_tool: SessionToolRow[];
-    never_called: NeverCalledTool[] | null;
-    never_called_cost: number;
-    never_called_share: number;
-    unused_servers: Record<string, { tools: number; cost: number; called: boolean }>;
-    outputs: number;
-    mean_sends: number;
-    costliest_outputs: CostliestOutput[];
-  };
-  growth: {
-    calls: number;
-    crossover_call: number | null;
-    prefix_cost: number;
-    context_cost: number;
-    first_input: number;
-    last_input: number;
-    max_input: number;
-  } | null;
-  subagents: {
-    started: number;
-    calls: number;
-    cost: number;
-    share: number;
-    by_type: Record<string, SubagentTypeRow>;
-    runs?: SubagentRunRow[];
-    repeated_tool_calls: number;
-    repeated_output_cost: number;
-    repeat_examples: string[];
-    unpriced: number;
-    unpriced_models: string[];
-  };
+  first_request: FirstRequest | null;
+  tools: SessionTools;
+  growth: ContextGrowth | null;
+  subagents: SessionSubagents;
   compactions: number;
   days: Record<string, Record<string, number>>;
   unpriced: string[];
@@ -186,7 +193,7 @@ export interface SubagentRunRow {
   unpriced: number;
   groups: Record<string, number>;
   parts: PartRow[];
-  growth: NonNullable<SessionReportData["growth"]> | null;
+  growth: ContextGrowth | null;
   top_tools: { name: string; calls: number; cost: number }[];
 }
 
@@ -220,64 +227,4 @@ export interface HarnessChoice {
   name: string;
   color: string;
   sum: HarnessSum;
-}
-
-export const GROUPS: { key: GroupKey; label: string; shortLabel: string; color: string }[] = [
-  { key: "prefix", label: "Prefix", shortLabel: "Prefix", color: "#4d6bfe" },
-  { key: "user", label: "User prompts", shortLabel: "User", color: "#7a9dff" },
-  { key: "context", label: "Accumulated context", shortLabel: "Context", color: "#d97757" },
-  { key: "other", label: "Other", shortLabel: "Other", color: "#4a4a4a" },
-  { key: "output", label: "Output", shortLabel: "Output", color: "#4fd1a5" },
-];
-
-export const HARNESS_COLORS: Record<string, string> = {
-  "Claude Code": "#d97757",
-  Codex: "#7a9dff",
-  MCA: "#4fd1a5",
-  Antigravity: "#e6c15a",
-  Pi: "#a493ff",
-};
-
-export function harnessColor(name: string): string {
-  return HARNESS_COLORS[name] ?? "#c9d1d9";
-}
-
-export const PART_LABELS: Record<string, string> = {
-  tool_defs: "Tool definitions",
-  system: "System prompt",
-  harness_prompt: "System prompt & tools",
-  instructions: "Instructions",
-  user: "User prompts",
-  tool_output: "Tool outputs",
-  agent_message: "Agent messages",
-  response: "Earlier responses",
-  reasoning: "Earlier reasoning",
-  summary: "Compaction summaries",
-  compaction: "Compaction requests",
-  unlogged: "Input not in log",
-  output: "Output",
-};
-
-export const PART_ORDER = [
-  "tool_defs",
-  "system",
-  "harness_prompt",
-  "instructions",
-  "user",
-  "tool_output",
-  "agent_message",
-  "response",
-  "reasoning",
-  "summary",
-  "compaction",
-  "unlogged",
-  "output",
-] as const;
-
-export function partGroup(part: string): GroupKey {
-  if (part === "tool_defs" || part === "system" || part === "harness_prompt" || part === "instructions") return "prefix";
-  if (part === "user") return "user";
-  if (part === "tool_output" || part === "agent_message" || part === "response" || part === "reasoning" || part === "summary") return "context";
-  if (part === "output") return "output";
-  return "other";
 }

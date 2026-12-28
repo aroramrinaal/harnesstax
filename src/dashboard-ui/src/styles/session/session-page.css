@@ -1,0 +1,67 @@
+/* Session page: masthead and the two-column cost split. */
+
+.session-top-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.autopsy-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(20px, 3vw, 32px);
+  align-items: stretch;
+}
+
+.autopsy-hero.solo {
+  grid-template-columns: 1fr;
+}
+
+.autopsy-lead {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+
+.session-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.session-cwd {
+  font: 400 12.5px / 1.4 var(--mono);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.role-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 32px);
+  align-items: start;
+}
+
+.dual-grid.single {
+  grid-template-columns: 1fr;
+}
+
+.dual-col {
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .autopsy-hero,
+  .dual-grid {
+    grid-template-columns: 1fr;
+  }
+}

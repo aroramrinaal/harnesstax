@@ -1,0 +1,77 @@
+/* Context growth chart. */
+
+.ramp-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--edge);
+  background: var(--plot);
+  min-width: 0;
+}
+
+.ramp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ramp-title {
+  font: 500 12px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+
+.ramp-mult {
+  font: 500 22px / 1 var(--display);
+  color: var(--context);
+  font-variant-numeric: tabular-nums;
+}
+
+.ramp-svg {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.ramp-base {
+  stroke: rgba(77, 107, 254, 0.4);
+  stroke-width: 1;
+}
+
+.ramp-pin {
+  fill: var(--prefix);
+  font: 500 10.5px var(--mono);
+}
+
+.ramp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font: 400 12px var(--mono);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ramp-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ramp-foot b {
+  font-weight: 600;
+  color: var(--ink-bright);
+}
+
+.dot-peak {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink);
+  flex: none;
+}

@@ -1,0 +1,147 @@
+/* Sessions table, its filters and its phone layout. */
+
+.sessions-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-box {
+  height: var(--control);
+  width: 220px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  color: var(--ink-bright);
+  font: 400 12px var(--mono);
+  transition: border-color 0.12s, background-color 0.12s;
+}
+
+.search-box::placeholder {
+  color: var(--ink-3);
+}
+
+.search-box:hover,
+.search-box:focus {
+  border-color: var(--edge-hi);
+  background: var(--panel-hi);
+  outline: none;
+}
+
+.sessions-table .tk-thead,
+.session-row {
+  grid-template-columns: 100px minmax(0, 1fr) minmax(0, 1.65fr) 56px 92px 84px 18px;
+}
+
+.sessions-table.with-harness .tk-thead,
+.sessions-table.with-harness .session-row {
+  grid-template-columns: 118px 100px minmax(0, 1fr) minmax(0, 1.75fr) 56px 88px 82px 18px;
+}
+
+.s-harness {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 12.5px var(--mono);
+  color: var(--ink-bright);
+  min-width: 0;
+}
+
+.s-project,
+.s-folder {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s-project {
+  font: 500 13.5px var(--sans);
+  color: var(--ink-bright);
+}
+
+/* Below the page's full width, a path that does not fit beside its folder is left out, not cut: the folder wraps to a
+   second line, and the box is one line tall and shows the last. */
+@media (max-width: 1199px) {
+  .s-project {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-end;
+    height: 1lh;
+  }
+
+  .s-folder {
+    max-width: 100%;
+  }
+}
+
+.session-row:hover .s-arrow {
+  color: var(--ink-bright);
+  transform: translateX(2px);
+}
+
+.empty-state {
+  padding: 28px 16px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  font: 400 13px var(--mono);
+  color: var(--ink-3);
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .sessions-table .tk-thead,
+  .session-row,
+  .sessions-table.with-harness .tk-thead,
+  .sessions-table.with-harness .session-row {
+    grid-template-columns: 100px minmax(0, 1fr) 76px 76px 16px;
+  }
+
+  .s-harness,
+  .s-model,
+  .s-calls,
+  .sessions-table .tk-thead > :nth-child(4),
+  .sessions-table .tk-thead > :nth-child(5),
+  .sessions-table.with-harness .tk-thead > :nth-child(1),
+  .sessions-table.with-harness .tk-thead > :nth-child(4),
+  .sessions-table.with-harness .tk-thead > :nth-child(5) {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .sessions-controls {
+    width: 100%;
+  }
+
+  .search-box {
+    width: 100%;
+    max-width: none;
+  }
+
+  .sessions-table .session-row,
+  .sessions-table.with-harness .session-row {
+    grid-template-columns: minmax(0, 1fr) auto 16px;
+    grid-template-rows: auto auto;
+    gap: 8px 10px;
+    padding: 12px;
+  }
+
+  .s-project { grid-column: 1; grid-row: 1; }
+  .s-cost { grid-column: 2; grid-row: 1; }
+  .s-arrow { grid-column: 3; grid-row: 1; }
+  .s-date { grid-column: 1; grid-row: 2; font-size: 12px; }
+  .s-split { grid-column: 2 / 4; grid-row: 2; width: 96px; justify-self: end; }
+}
+
+/* iOS zooms the page into a field whose text is under 16px. The placeholder keeps its size. */
+@media (pointer: coarse) {
+  .search-box {
+    font-size: 16px;
+  }
+
+  .search-box::placeholder {
+    font-size: 12px;
+  }
+}

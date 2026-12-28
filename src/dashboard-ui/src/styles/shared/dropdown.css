@@ -1,0 +1,147 @@
+/* Listbox dropdown. */
+
+.dd {
+  position: relative;
+  z-index: 30;
+}
+
+.dd-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 180px;
+  max-width: 400px;
+  height: var(--control);
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  color: var(--ink-bright);
+  font: 500 12px var(--mono);
+  text-align: left;
+  transition: border-color 0.12s, background-color 0.12s;
+}
+
+.dd-btn:hover,
+.dd-btn[aria-expanded="true"] {
+  border-color: var(--edge-hi);
+  background: var(--panel-hi);
+}
+
+.dd-val {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dd-chev {
+  flex: none;
+  color: var(--ink-2);
+  transition: transform 0.15s ease-out;
+}
+
+.dd-chev.open {
+  transform: rotate(180deg);
+}
+
+.dd-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  width: max(100%, 440px);
+  max-width: calc(100vw - 32px);
+  max-height: min(380px, 65vh);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid var(--edge-hi);
+  background: var(--popover);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+  animation: tk-drop 0.14s ease-out both;
+}
+
+/* A slim bar that stays in view, so that a long list shows it goes on. Chrome ignores the ::-webkit-scrollbar rules
+   while scrollbar-color, inherited from html, is set. */
+.dd-list { scrollbar-color: auto; }
+
+.dd-list::-webkit-scrollbar { width: 10px; }
+.dd-list::-webkit-scrollbar-track { background: transparent; }
+
+.dd-list::-webkit-scrollbar-thumb {
+  border: 3px solid var(--popover);
+  border-radius: 5px;
+  background: #4a4a4a;
+}
+
+.dd-list::-webkit-scrollbar-thumb:hover { background: var(--ink-3); }
+
+@supports not selector(::-webkit-scrollbar) {
+  .dd-list {
+    scrollbar-width: thin;
+    scrollbar-color: #4a4a4a transparent;
+  }
+}
+
+.dd-list.align-left {
+  right: auto;
+  left: 0;
+}
+
+.dd-list:focus {
+  outline: none;
+}
+
+.dd-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  font: 400 12.5px var(--mono);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.dd-opt[aria-selected="true"] {
+  color: var(--ink-bright);
+}
+
+.dd-opt.active {
+  background: var(--panel-hi);
+  color: var(--ink-bright);
+}
+
+.dd-meta {
+  flex: none;
+  font-size: 11px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.dd-check {
+  flex: none;
+  color: var(--agent);
+}
+
+@media (max-width: 640px) {
+  .dd,
+  .dd-btn {
+    width: 100%;
+    max-width: none;
+  }
+
+  .dd-list {
+    left: 0;
+    width: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .dd-opt {
+    min-height: 44px;
+  }
+}

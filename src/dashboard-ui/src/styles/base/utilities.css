@@ -1,0 +1,57 @@
+/* Text helpers, dots and swatches, and the fill of each cost group. */
+
+.nw { white-space: nowrap; }
+.right { text-align: right; }
+.muted { color: var(--ink-3); }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mono-main { font: 400 13px / 1.4 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.mono-dim { font: 400 13px / 1.4 var(--mono); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mono-strong { font: 600 13px / 1.4 var(--mono); color: var(--ink-bright); font-variant-numeric: tabular-nums; }
+.mono-bright { font: 500 13px / 1.4 var(--mono); color: var(--ink-bright); font-variant-numeric: tabular-nums; }
+
+.dot-brand {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot-waste {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--waste);
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+
+.sw {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.prefix { background: var(--prefix); fill: var(--prefix); }
+.user { background: var(--user); fill: var(--user); }
+.context { background: var(--context); fill: var(--context); }
+.output { background: var(--output); fill: var(--output); }
+.waste { background: var(--waste); fill: var(--waste); }
+.neutral { background: var(--neutral); fill: var(--neutral); }
+
+.other {
+  background: repeating-linear-gradient(135deg, var(--hatch) 0 1.5px, var(--hatch-bg) 1.5px 5px);
+  fill: url(#hatch);
+}
+
+.hatch-line { fill: var(--hatch); }
+.hatch-bg { fill: var(--hatch-bg); }
+.context-ink { color: var(--context); }
+.prefix-ink { color: var(--prefix); }
+.output-ink { color: var(--output); }
+.waste-ink { color: var(--waste); }
+.user-ink { color: var(--user); }

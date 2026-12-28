@@ -1,0 +1,42 @@
+/* Colours, control heights and font stacks: every other file reads these. */
+
+:root {
+  color-scheme: dark;
+  --bg: #000000;
+  --ink: #e6edf3;
+  --ink-bright: #fafafa;
+  --ink-2: #aeaeae;
+  --ink-3: #8f8f8f;
+  --panel: #161616;
+  --panel-hi: #242424;
+  --popover: #111111;
+  --plot: #080808;
+  --edge: rgba(255, 255, 255, 0.1);
+  --edge-hi: rgba(255, 255, 255, 0.2);
+  --agent: #d9822b;
+
+  /* HarnessTax semantic cost buckets tuned for pure black */
+  --prefix: #4d6bfe;
+  --user: #7a9dff;
+  --context: #d97757;
+  --output: #4fd1a5;
+  --waste: #ef6461;
+  --neutral: #5f5d58;
+  --hatch: #8f8c84;
+  --hatch-bg: #1f1f1f;
+
+  /* One height for every control that can share a row; the small one is for panels. */
+  --control: 34px;
+  --control-sm: 30px;
+
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --display: "Space Grotesk", "DM Sans", system-ui, sans-serif;
+  --sans: "DM Sans", system-ui, -apple-system, sans-serif;
+}
+
+/* Finger-sized controls on touch screens. */
+@media (pointer: coarse) {
+  :root {
+    --control: 40px;
+  }
+}

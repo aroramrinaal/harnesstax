@@ -1,5 +1,6 @@
-import { dollars, percent } from "../format";
-import { GROUPS, PART_LABELS, PART_ORDER, partGroup, type GroupKey } from "../types";
+import { GROUPS, PART_LABELS, PART_ORDER, partGroup } from "../lib/costs";
+import { dollars, percent } from "../lib/format";
+import type { GroupKey } from "../types";
 
 interface CostBreakdownProps {
   parts: Record<string, number>;
@@ -109,7 +110,7 @@ export function CostBreakdown({
                     <div key={sub.key} className={`part-sub${sub.waste ? " is-waste" : ""}`}>
                       <span className="sub-name">
                         {sub.waste && <span className="dot-waste" aria-hidden="true" />}
-                        {sub.label}
+                        <span className="truncate">{sub.label}</span>
                       </span>
                       <span className="sub-bar" aria-hidden="true">
                         <span

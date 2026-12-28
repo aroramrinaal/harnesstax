@@ -1,0 +1,145 @@
+/* Slide-over that inspects a session or a subagent run. */
+
+.modal-harness {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-bright);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.78);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: tk-fade 0.16s ease-out both;
+}
+
+.modal-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100vw);
+  height: 100vh;
+  height: 100dvh; /* clear of a phone browser's own bars */
+  background: #0a0a0a;
+  border-left: 1px solid var(--edge-hi);
+  box-shadow: -24px 0 64px rgba(0, 0, 0, 0.85);
+  animation: sheet-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  background: #111111;
+  flex: none;
+}
+
+.modal-id {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font: 400 12.5px var(--mono);
+  color: var(--ink-2);
+  min-width: 0;
+}
+
+.modal-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.modal-count {
+  font: 400 12px var(--mono);
+  color: var(--ink-3);
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.modal-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(20px, 3vw, 28px);
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.modal-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-total {
+  margin: 0;
+  font: 500 clamp(38px, 6vw, 56px) / 0.95 var(--display);
+  letter-spacing: -0.03em;
+  color: var(--ink-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.modal-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modal-path {
+  font: 400 12.5px / 1.4 var(--mono);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.modal-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font: 500 13px var(--mono);
+  color: var(--ink-bright);
+}
+
+.modal-callout {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid rgba(239, 100, 97, 0.3);
+  background: rgba(239, 100, 97, 0.07);
+  font: 400 12.5px / 1.5 var(--mono);
+  color: var(--waste);
+  overflow-wrap: anywhere;
+}
+
+.modal-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  font: 400 12px / 1.6 var(--mono);
+  color: var(--ink-2);
+}
+
+.modal-notes p {
+  margin: 0;
+}

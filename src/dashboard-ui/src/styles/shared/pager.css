@@ -1,0 +1,65 @@
+/* Page numbers under a table. */
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 14px;
+  font: 400 12px var(--mono);
+}
+
+.pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pages button {
+  min-width: var(--control);
+  height: var(--control);
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  color: var(--ink-2);
+  font: 400 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.pages button:hover:not(:disabled) {
+  background: var(--panel-hi);
+  border-color: var(--edge-hi);
+  color: var(--ink-bright);
+}
+
+.pages button[aria-current="page"] {
+  background: var(--panel-hi);
+  border-color: var(--edge-hi);
+  color: var(--ink-bright);
+  font-weight: 600;
+}
+
+.pages button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Seven buttons and two gaps share a phone's width. */
+@media (max-width: 640px) {
+  .pages {
+    max-width: 100%;
+  }
+
+  .pages button {
+    width: var(--control);
+    min-width: 0;
+    padding: 0 2px;
+  }
+}
+
+.page-gap {
+  padding: 0 4px;
+  color: var(--ink-3);
+}

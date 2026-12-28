@@ -1,0 +1,54 @@
+/* The line under a chart or table that names what is hovered, or its key. */
+
+.readout-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 22px;
+  margin-top: 14px;
+  font: 400 12px / 1.5 var(--mono);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.readout.compact {
+  margin-top: 0;
+  justify-content: flex-start;
+}
+
+.readout strong {
+  font-weight: 600;
+  color: var(--ink-bright);
+}
+
+.readout-parts,
+.readout-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.readout-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.readout-item b {
+  font-weight: 500;
+  color: var(--ink-bright);
+}
+
+.readout-item.interactive {
+  cursor: default;
+}
