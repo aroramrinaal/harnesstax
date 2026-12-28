@@ -36,7 +36,7 @@ def analyze(session: Session, result: Split) -> dict:
         "ended": times[-1] if times else "",
         "unit": result.unit,
         "models": _models(session, counted),
-        "model_uses": _model_uses(session.calls[i] for i in counted),
+        "model_uses": _model_uses(session, (session.calls[i] for i in counted)),
         "total": total,
         "parts": _parts(result, total),
         "roles": _roles(session, result, counted),
@@ -84,15 +84,26 @@ def _models(session: Session, counted: list[int]) -> list[str]:
     return sorted(calls, key=lambda m: (-calls[m], m))
 
 
-def _model_uses(calls: Iterable[Call]) -> list[dict]:
-    """Each model with the provider that served it ("" when the log does not say) and its calls, the most called
-    first. A model called through two providers is listed once for each."""
-    counts = defaultdict(int)
+def _model_uses(session: Session, calls: Iterable[Call]) -> list[dict]:
+    """Each model with the provider that served it ("" when the log does not say), its calls, those calls by role
+    (main, subagent, auxiliary), and how many subagents of each type ran on it. The main agent's models come first,
+    then the most called. A model called through two providers is listed once for each."""
+    roles = defaultdict(lambda: defaultdict(int))
+    agents = defaultdict(set)
     for call in calls:
         if call.model:
-            counts[call.model, call.provider] += 1
-    return [{"model": model, "provider": provider, "calls": n}
-            for (model, provider), n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+            key = call.model, call.provider
+            roles[key][call.role] += 1
+            if call.role == "subagent":
+                agents[key].add(call.agent)
+    uses = []
+    for (model, provider), by_role in roles.items():
+        types = defaultdict(int)
+        for agent in agents[model, provider]:
+            types[session.agents[agent].type if agent in session.agents else "subagent"] += 1
+        uses.append({"model": model, "provider": provider, "calls": sum(by_role.values()), "roles": dict(by_role),
+                     "subagents": dict(sorted(types.items(), key=lambda kv: (-kv[1], kv[0])))})
+    return sorted(uses, key=lambda u: ("main" not in u["roles"], -u["calls"], u["model"], u["provider"]))
 
 
 def _parts(result: Split, total: float) -> list[dict]:
@@ -332,7 +343,7 @@ def _subagent_runs(session: Session, result: Split, total: float) -> list[dict]:
             "parent": agent.parent,
             "description": agent.description,
             "models": models,
-            "model_uses": _model_uses(c for _, c, _ in entries),
+            "model_uses": _model_uses(session, (c for _, c, _ in entries)),
             "calls": len(entries),
             "tool_calls": sum(int(v["calls"]) for v in agent_tools.values()),
             "cost": run_cost,

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { modelShort, plural } from "../format";
 import { modelLogo, providerInfo, type Logo } from "../logos";
 import type { ModelUse } from "../types";
@@ -45,7 +46,43 @@ export function ModelName({ use }: { use: ModelUse }) {
   );
 }
 
-/** A table cell: the most called model, and a chip that counts the session's other models and lists them all on hover. */
+const ROLES = [
+  { key: "main", heading: "Main agent", tag: "main" },
+  { key: "subagent", heading: "Subagents", tag: "subagents" },
+  { key: "auxiliary", heading: "Compaction", tag: "compaction" },
+] as const;
+
+const useKey = (use: ModelUse) => `${use.provider} ${use.model}`;
+
+/** A session's models under who ran them. One that the main agent and subagents both ran is under each, with its calls there. */
+function ModelsByRole({ uses }: { uses: ModelUse[] }) {
+  return (
+    <span className="model-pop">
+      {ROLES.map(({ key, heading }) => {
+        const ran = uses.filter((use) => use.roles[key]).sort((a, b) => b.roles[key]! - a.roles[key]!);
+        if (ran.length === 0) return null;
+        return (
+          <Fragment key={key}>
+            <span className="model-pop-head">{heading}</span>
+            <span className="model-pop-head right">Calls</span>
+            {ran.map((use) => (
+              <Fragment key={useKey(use)}>
+                <ModelName use={use} />
+                <span className="model-pop-agents">
+                  {key === "subagent" &&
+                    Object.entries(use.subagents).map(([type, n]) => `${n} ${type}`).join(", ")}
+                </span>
+                <span className="right">{use.roles[key]!.toLocaleString("en-US")}</span>
+              </Fragment>
+            ))}
+          </Fragment>
+        );
+      })}
+    </span>
+  );
+}
+
+/** A table cell: the main agent's model, and a chip that counts the session's other models and lists them all on hover. */
 export function ModelCell({ uses }: { uses: ModelUse[] }) {
   const first = uses[0];
   if (!first) return <>—</>;
@@ -57,18 +94,7 @@ export function ModelCell({ uses }: { uses: ModelUse[] }) {
         {others > 0 && (
           <span className="model-more">
             +{plural(others, "model")}
-            <span className="model-pop">
-              <span className="model-pop-head">
-                <span>Models used</span>
-                <span>Calls</span>
-              </span>
-              {uses.map((use) => (
-                <span key={`${use.provider} ${use.model}`} className="model-pop-row">
-                  <ModelName use={use} />
-                  <span>{use.calls.toLocaleString("en-US")}</span>
-                </span>
-              ))}
-            </span>
+            <ModelsByRole uses={uses} />
           </span>
         )}
       </span>
@@ -76,12 +102,16 @@ export function ModelCell({ uses }: { uses: ModelUse[] }) {
   );
 }
 
+/** Every model as a tag, which says who ran it when they did not all have the same part in the session. */
 export function ModelTags({ uses }: { uses: ModelUse[] }) {
+  const part = (use: ModelUse) => ROLES.filter(({ key }) => use.roles[key]).map(({ tag }) => tag).join(" + ");
+  const mixed = new Set(uses.map(part)).size > 1;
   return (
     <div className="model-tags">
       {uses.map((use) => (
-        <span key={`${use.provider} ${use.model}`} className="tag-mono">
+        <span key={useKey(use)} className="tag-mono model-tag">
           <ModelName use={use} />
+          {mixed && <span className="model-part">{part(use)}</span>}
         </span>
       ))}
     </div>

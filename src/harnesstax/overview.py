@@ -26,7 +26,7 @@ from .formatting import (COST, END, PALETTES, SHARE, SQUADS, dollars, foreground
 from .report import calls
 from .session import GROUP_LABELS, LABELS, PARTS, group
 
-CACHE_VERSION = 11  # raise it when the report's data changes, so that cached reports are made again (11: the provider of each model)
+CACHE_VERSION = 12  # raise it when the report's data changes, so that cached reports are made again (12: which agents ran each model)
 HARNESS_ORDER = ("Claude Code", "Codex", "Pi", "MCA", "Antigravity")
 WORKERS = 8  # at most this many processes read logs at once
 # The table of harnesses: the width of the harness's name (with its indent), then each column's name and width. The

@@ -269,6 +269,11 @@ def test_subagents_all_eras_dedup_and_swarm_stays_top_level(tmp_path):
     rep = analyze(s, split(s))
     assert rep["subagents"]["started"] == 3
     assert set(rep["subagents"]["by_type"]) == {"explore", "review", "worker"}
+    # All on one model: the main agent's 2 calls, and 2 from each of the 3 subagents.
+    assert rep["model_uses"] == [{
+        "model": "claude-opus-5-5", "provider": "anthropic", "calls": 8, "roles": {"main": 2, "subagent": 6},
+        "subagents": {"explore": 1, "review": 1, "worker": 1},
+    }]
     # Main and v2_child both called `read {"path":"same.py"}` -> flagged as a repeated tool call!
     assert rep["subagents"]["repeated_tool_calls"] == 1
 
@@ -397,7 +402,8 @@ def test_the_provider_of_each_model_reaches_the_dashboard(tmp_path):
     [row] = sums["all"]["sessions_list"]
     assert row["models"] == [model, "accounts/fireworks/models/m"]
     assert row["model_uses"] == [
-        {"model": model, "provider": "openrouter", "calls": 2},
-        {"model": "accounts/fireworks/models/m", "provider": "fireworks", "calls": 1},
-        {"model": model, "provider": "deepseek", "calls": 1},
+        {"model": model, "provider": "openrouter", "calls": 2, "roles": {"main": 2}, "subagents": {}},
+        {"model": model, "provider": "deepseek", "calls": 1, "roles": {"main": 1}, "subagents": {}},
+        {"model": "accounts/fireworks/models/m", "provider": "fireworks", "calls": 1, "roles": {"auxiliary": 1},
+         "subagents": {}},
     ]

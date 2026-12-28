@@ -2,11 +2,15 @@
 
 export type GroupKey = "prefix" | "user" | "context" | "other" | "output";
 
-/** A model with the provider that served it ("" when the log does not say), the most called first. */
+/** A model with the provider that served it ("" when the log does not say). The main agent's come first. */
 export interface ModelUse {
   model: string;
   provider: string;
   calls: number;
+  /** The calls by role: main, subagent, or auxiliary (compaction). */
+  roles: Partial<Record<"main" | "subagent" | "auxiliary", number>>;
+  /** How many subagents of each type ran on it. */
+  subagents: Record<string, number>;
 }
 
 export interface PartRow {
