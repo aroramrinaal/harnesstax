@@ -25,6 +25,9 @@
   --hatch: #8f8c84;
   --hatch-bg: #1f1f1f;
 
+  /* The rim of the coin beside the title: the terminal's dark "muted" (formatting.py) */
+  --coin-rim: #a6adc8;
+
   /* One height for every control that can share a row; the small one is for panels. */
   --control: 34px;
   --control-sm: 30px;

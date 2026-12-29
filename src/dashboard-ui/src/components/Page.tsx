@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CoinMark } from "./CoinMark";
 import { SectionDock, type DockSection } from "./SectionDock";
 
 interface PageProps {
@@ -17,7 +18,10 @@ export function Page({ bar, sections, overlay, children }: PageProps) {
     <div className="page">
       <HatchPattern />
       <header className="topbar">
-        <h1>HarnessTax</h1>
+        <h1>
+          <CoinMark />
+          HarnessTax
+        </h1>
         {bar}
       </header>
       <SectionDock sections={sections} revealAfter="hero-total" />
