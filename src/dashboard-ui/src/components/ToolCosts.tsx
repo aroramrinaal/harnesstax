@@ -43,11 +43,11 @@ interface ToolRowsProps<T> {
 export function ToolRows<T extends ToolCosts>({ rows, visible, onLeave, children }: ToolRowsProps<T>) {
   const ranks = new Map(visible.map((tool, i) => [tool, i]));
   return (
-    <ol className="tk-rows tool-rows" onPointerLeave={onLeave}>
+    <ol className="tk-rows folding-rows" onPointerLeave={onLeave}>
       {rows.map((tool, i) => {
         const rank = ranks.get(tool);
         return (
-          <li key={tool.name} className="tool-slot" inert={rank === undefined}>
+          <li key={tool.name} className="fold" inert={rank === undefined}>
             <div>{children(tool, rank ?? i)}</div>
           </li>
         );

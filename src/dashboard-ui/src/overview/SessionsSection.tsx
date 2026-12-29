@@ -59,7 +59,7 @@ export function SessionsSection({ rows, reports, showHarnessCol }: SessionsSecti
         </div>
       </div>
 
-      <SessionsTable rows={list.pageRows} showHarnessCol={showHarnessCol} onOpen={setOpenPath} />
+      <SessionsTable rows={list.pageRows} pageSize={PAGE_SIZE} showHarnessCol={showHarnessCol} onOpen={setOpenPath} />
       <Pager page={list.page} pageSize={PAGE_SIZE} count={filtered.length} onPage={list.setPage} />
 
       {openReport && (

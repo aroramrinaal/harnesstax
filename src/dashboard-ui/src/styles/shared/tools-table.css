@@ -70,33 +70,6 @@
   }
 }
 
-/* Fold the space between rows along with the rows themselves. */
-.tk-rows.tool-rows {
-  gap: 0;
-}
-
-.tool-slot {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows 280ms cubic-bezier(.22, .7, .25, 1),
-    margin-top 280ms ease, opacity 160ms ease, visibility 0s;
-}
-
-.tool-slot > div {
-  overflow: hidden;
-}
-
-.tool-slot[inert] {
-  grid-template-rows: 0fr;
-  opacity: 0;
-  visibility: hidden;
-  transition-delay: 0s, 0s, 0s, 160ms;
-}
-
-.tool-slot:not([inert]) ~ .tool-slot:not([inert]) {
-  margin-top: 8px;
-}
-
 #tools .sec-foot {
   min-height: var(--control);
 }

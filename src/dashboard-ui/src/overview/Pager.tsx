@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 interface PagerProps {
   /** The page shown, counted from 0. */
   page: number;
@@ -16,7 +18,18 @@ function pageWindow(current: number, total: number): (number | null)[] {
 
 /** Nothing when everything fits on one page. */
 export function Pager({ page, pageSize, count, onPage }: PagerProps) {
-  if (count <= pageSize) return null;
+  const [lastCount, setLastCount] = useState(count);
+  if (count > pageSize && count !== lastCount) setLastCount(count);
+  return (
+    <div className="fold" inert={count <= pageSize}>
+      <div>
+        {lastCount > pageSize && <PageControls page={page} pageSize={pageSize} count={lastCount} onPage={onPage} />}
+      </div>
+    </div>
+  );
+}
+
+function PageControls({ page, pageSize, count, onPage }: PagerProps) {
   const pages = Math.ceil(count / pageSize);
   return (
     <nav className="pager" aria-label="Session pages">

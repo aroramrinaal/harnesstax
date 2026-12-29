@@ -117,3 +117,31 @@
     display: none;
   }
 }
+
+/* Fold the space between rows along with the rows themselves. */
+.tk-rows.folding-rows {
+  gap: 0;
+}
+
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 280ms cubic-bezier(.22, .7, .25, 1),
+    margin-top 280ms ease, opacity 160ms ease, visibility 0s;
+}
+
+.fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fold[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 0s, 160ms;
+}
+
+.folding-rows > .fold:not([inert]) ~ .fold:not([inert]) {
+  margin-top: 8px;
+}

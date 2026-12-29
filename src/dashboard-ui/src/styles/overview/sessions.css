@@ -145,3 +145,12 @@
     font-size: 12px;
   }
 }
+
+/* Let the model popover and focus ring extend past an open row. */
+#sessions .fold:not([inert]) > div:is(:focus-within, :has(.model-more:hover)) {
+  overflow: visible;
+}
+
+.session-row {
+  animation: tk-rise 200ms ease-out;
+}

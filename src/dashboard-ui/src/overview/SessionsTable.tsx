@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ModelCell } from "../components/ModelName";
 import { SplitBar } from "../components/SplitBar";
 import { dollars, fullDate, projectShort, shortId } from "../lib/format";
@@ -6,11 +7,12 @@ import type { SessionListRow } from "../types";
 
 interface SessionsTableProps {
   rows: SessionListRow[];
+  pageSize: number;
   showHarnessCol: boolean;
   onOpen: (path: string) => void;
 }
 
-export function SessionsTable({ rows, showHarnessCol, onOpen }: SessionsTableProps) {
+export function SessionsTable({ rows, pageSize, showHarnessCol, onOpen }: SessionsTableProps) {
   return (
     <div className={`tk-table sessions-table${showHarnessCol ? " with-harness" : ""}`}>
       <div className="tk-thead">
@@ -24,34 +26,53 @@ export function SessionsTable({ rows, showHarnessCol, onOpen }: SessionsTablePro
         <span />
       </div>
 
-      <ol className="tk-rows">
-        {rows.map((row) => (
-          <li key={row.path}>
-            <button type="button" className="mrow session-row" onClick={() => onOpen(row.path)}>
-              {showHarnessCol && (
-                <span className="s-harness">
-                  <span className="dot-brand" style={{ background: harnessColor(row.harness) }} aria-hidden="true" />
-                  <span>{row.harness}</span>
-                </span>
-              )}
-              <span className="s-date mono-dim">{fullDate(row.started)}</span>
-              <Project row={row} />
-              <span className="s-model mono-dim">
-                <ModelCell uses={row.model_uses} />
-              </span>
-              <span className="s-calls mono-dim right">{row.calls.toLocaleString("en-US")}</span>
-              <span className="s-split" aria-hidden="true">
-                <SplitBar groups={row.groups} total={row.total} minShare={0.015} />
-              </span>
-              <span className="s-cost mono-strong right">{dollars(row.total)}</span>
-              <span className="s-arrow" aria-hidden="true">→</span>
-            </button>
-          </li>
+      <ol className="tk-rows folding-rows">
+        {Array.from({ length: pageSize }, (_, index) => (
+          <SessionSlot key={index} current={rows[index]} showHarnessCol={showHarnessCol} onOpen={onOpen} />
         ))}
       </ol>
 
-      {rows.length === 0 && <div className="empty-state">No matching sessions.</div>}
+      <div className="fold" inert={rows.length > 0}>
+        <div><div className="empty-state">No matching sessions.</div></div>
+      </div>
     </div>
+  );
+}
+
+/** Keep just one page of slots. The outgoing row stays visible while its slot closes. */
+function SessionSlot({ current, showHarnessCol, onOpen }: Pick<SessionsTableProps, "showHarnessCol" | "onOpen"> & {
+  current: SessionListRow | undefined;
+}) {
+  const [last, setLast] = useState(current);
+  if (current && current !== last) setLast(current);
+  const row = current ?? last;
+
+  return (
+    <li className="fold" inert={!current}>
+      <div>
+        {row && (
+          <button key={row.path} type="button" className="mrow session-row" onClick={() => onOpen(row.path)}>
+            {showHarnessCol && (
+              <span className="s-harness">
+                <span className="dot-brand" style={{ background: harnessColor(row.harness) }} aria-hidden="true" />
+                <span>{row.harness}</span>
+              </span>
+            )}
+            <span className="s-date mono-dim">{fullDate(row.started)}</span>
+            <Project row={row} />
+            <span className="s-model mono-dim">
+              <ModelCell uses={row.model_uses} />
+            </span>
+            <span className="s-calls mono-dim right">{row.calls.toLocaleString("en-US")}</span>
+            <span className="s-split" aria-hidden="true">
+              <SplitBar groups={row.groups} total={row.total} minShare={0.015} />
+            </span>
+            <span className="s-cost mono-strong right">{dollars(row.total)}</span>
+            <span className="s-arrow" aria-hidden="true">→</span>
+          </button>
+        )}
+      </div>
+    </li>
   );
 }
 
