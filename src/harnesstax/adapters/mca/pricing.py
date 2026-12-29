@@ -100,6 +100,9 @@ def resolve_price(provider: str, model: str, usage: Usage, logged_cost, currency
     # Tier 3: remaining MCA provider tables
     found = lookup_provider_table(prov, model, usage.input, service_tier)
     if found is not None:
+        # MCA's direct DeepSeek meter includes the peak-hour multiplier in the recorded USD cost.
+        if prov == "deepseek" and isinstance(logged_cost, (int, float)) and logged_cost > 0:
+            return _scale_to_cost(found, usage, float(logged_cost))
         return found
 
     # Tier 4: logged-cost calibration fallback for unknown/unlisted models not in any table

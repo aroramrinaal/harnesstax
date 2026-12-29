@@ -6,6 +6,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 from make_logs import write
 
 from harnesstax import cli, dashboard, logs, overview, prices, report
@@ -324,6 +326,30 @@ def test_subagents_all_eras_dedup_and_swarm_stays_top_level(tmp_path):
     }]
     # Main and v2_child both called `read {"path":"same.py"}` -> flagged as a repeated tool call!
     assert rep["subagents"]["repeated_tool_calls"] == 1
+
+
+@pytest.mark.parametrize("model,rates", [
+    ("deepseek-flash", (0.15, 0.003, 0.60)),
+    ("deepseek-v4-pro", (0.66, 0.022, 1.98)),
+])
+def test_direct_deepseek_peak_and_base_prices(tmp_path, model, rates):
+    # 1,000 tokens in each of fresh input, cached input and output.
+    usage = {"promptTokens": 2_000, "cachedTokens": 1_000, "completionTokens": 1_000}
+    base = sum(rates) / 1_000
+    path = write(tmp_path / "ses_deepseek.jsonl", [
+        _header("ses_deepseek", provider="deepseek", model=model),
+        *[_req(i, i - 1, 0, usage, {"role": "assistant", "content": "ok"},
+               provider="deepseek", model=model, **extra)
+          for i, extra in enumerate(({"cost": base}, {"cost": 2 * base}, {}, {"cost": 0}), 2)],
+    ])
+    session = mca.load(path)
+    assert [c.total for c in split(session).calls] == pytest.approx([base, 2 * base, base, base])
+    peak = session.calls[1].price
+    assert (peak.input, peak.cache_read, peak.output) == pytest.approx([2 * rate for rate in rates])
+
+    override = dict.fromkeys(prices.FIELDS, 1.0)
+    (prices.private_home() / "prices.json").write_text(json.dumps({"models": {f"deepseek/{model}": override}}))
+    assert split(mca.load(path)).calls[1].total == pytest.approx(0.003)
 
 
 def test_pricing_opencode_go_openrouter_late_cost_sarvam_and_titles(tmp_path):

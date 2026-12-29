@@ -44,3 +44,7 @@ that page with `--open --live --port 0` and stops it again; a page it did not st
 My own `~/.harnesstax/prices.json` comes first, then the known rates (`prices.json` in the adapter, and HarnessTax's).
 For an unknown model, the split is estimated from the cost MCA logged. OpenCode Go is a subscription, so it is shown at
 API prices. Sarvam bills in rupees, so it is converted to dollars.
+
+For direct DeepSeek requests, MCA includes peak-hour pricing in the recorded cost. When that cost is positive,
+HarnessTax scales the catalog rates together to match it, preserving the price ratios for fresh input, cached input
+and output. Missing or zero costs use the base rates. User overrides still take priority.
