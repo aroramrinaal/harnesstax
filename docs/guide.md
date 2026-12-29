@@ -116,6 +116,13 @@ and Pi keeps one in its footer. When you quit Claude Code or Pi, the full report
 - Pi's log leaves out the system prompt and the tool definitions it sends. The extension records them, whichever
   provider Pi calls, so sessions started after you install it get the cost of each tool.
 
+### MCA and Antigravity (this fork)
+
+- **MCA** has its own built-in `/ht` screen (no plug-in to install from this repo) that calls
+  `harnesstax report <session.jsonl> --harness mca --json`; see [docs/adapters/MCA.md](adapters/MCA.md).
+- **Google Antigravity** has no in-agent `/ht` command; HarnessTax reads its desktop app logs directly
+  ([docs/adapters/ANTIGRAVITY.md](adapters/ANTIGRAVITY.md)).
+
 ### From your phone
 
 With [Remote Control](https://code.claude.com/docs/en/remote-control), the Claude app on your phone drives Claude Code

@@ -81,7 +81,8 @@ recognized by identity instead of by finding the longest shared prefix.
 
 `harnesstax all` (`/ht all` in an agent) reads every session log the harnesses keep: Claude Code's in its config
 folder and in any `~/.claude*` folder, Codex's in `sessions` and `archived_sessions` of `~/.codex` and of any
-`~/.codex*` folder (some people keep one per account), and Pi's in `~/.pi/agent/sessions`. A subagent's log is read
+`~/.codex*` folder (some people keep one per account), Pi's in `~/.pi/agent/sessions`, and in this fork, Google
+Antigravity's in `~/.gemini/antigravity` and MCA's in `~/.local/share/mca/sessions`. A subagent's log is read
 with its session's, not on its own, and a session found twice (in a copy of a folder, say) counts once. It then
 sums the reports:
 
@@ -103,15 +104,15 @@ same form as the bundled file; an entry for a model already there may give only 
 
 ## What each harness logs
 
-| | Claude Code | Codex | Pi |
-|---|---|---|---|
-| Session log | `~/.claude/projects/<project>/<id>.jsonl` | `~/.codex/sessions/…/rollout-*.jsonl`, older ones compressed (`.jsonl.zst`) | `~/.pi/agent/sessions/<project>/*.jsonl` |
-| Usage per call | yes | yes (`token_count`; newer releases also log each response's usage) | yes, with Pi's own cost |
-| Tool definitions | in releases that record request shapes | from release 0.170 (`additional_tools`) | recorded by the HarnessTax extension |
-| System prompt | request shapes or prompt snapshots | yes (`base_instructions`) | recorded by the HarnessTax extension |
-| Subagents | `<id>/subagents/agent-*.jsonl` | one rollout per thread; a forked thread's starts with a copy of its parent's records | none (a tool that calls a model counts as one) |
-| Messages between agents | the subagent's task; its report is the output of the tool that started it | `agent_message` items | none |
-| Compaction | boundary entry; its request's usage is not logged | local: summary call, then `compacted`; remote: `compacted` alone, with its request's usage in newer releases only | `compaction` entry with its usage; a branch left with `/tree`: `branch_summary` entry with its usage |
+| | Claude Code | Codex | Pi | Antigravity (fork) | MCA (fork) |
+|---|---|---|---|---|---|
+| Session log | `~/.claude/projects/<project>/<id>.jsonl` | `~/.codex/sessions/…/rollout-*.jsonl`, older ones compressed (`.jsonl.zst`) | `~/.pi/agent/sessions/<project>/*.jsonl` | `~/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript_full.jsonl` | `~/.local/share/mca/sessions/<project>/<id>.jsonl` and `blobs/<sha256>` |
+| Usage per call | yes | yes (`token_count`; newer releases also log each response's usage) | yes, with Pi's own cost | yes (cache writes not logged) | yes, with provider and logged cost |
+| Tool definitions | in releases that record request shapes | from release 0.170 (`additional_tools`) | recorded by the HarnessTax extension | from `conversations/<id>.db` (protobuf) | yes, via `blobs/<sha256>` |
+| System prompt | request shapes or prompt snapshots | yes (`base_instructions`) | recorded by the HarnessTax extension | from `conversations/<id>.db` (protobuf) | yes, via `blobs/<sha256>` |
+| Subagents | `<id>/subagents/agent-*.jsonl` | one rollout per thread; a forked thread's starts with a copy of its parent's records | none (a tool that calls a model counts as one) | own session, linked via `conversation_summaries.db` | own session, rolled up under parent (swarm workers stay separate) |
+| Messages between agents | the subagent's task; its report is the output of the tool that started it | `agent_message` items | none | subagent task and result | subagent task and result |
+| Compaction | boundary entry; its request's usage is not logged | local: summary call, then `compacted`; remote: `compacted` alone, with its request's usage in newer releases only | `compaction` entry with its usage; a branch left with `/tree`: `branch_summary` entry with its usage | none logged | two-stage: `mask` (tool-output placeholders) and `summary` (replaces old messages) |
 
 Codex compresses older rollouts with zstd. HarnessTax reads them with Python's own zstd module (Python 3.14 on),
 the `zstandard` package or the `zstd` command, whichever is there; without any of them, it counts them as logs it

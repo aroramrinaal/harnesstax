@@ -7,7 +7,7 @@
 
 [Website](https://harnesstax.github.io/accountant/) · [Paper](https://arxiv.org/abs/2612.05657) · [Dataset](https://huggingface.co/datasets/melissapan/harnesstax)
 
-See where your coding agent's tokens go, from the logs that Claude Code, Codex and Pi already keep.
+See where your coding agent's tokens go, from the logs that Claude Code, Codex, Pi, Google Antigravity and MCA already keep.
 
 </div>
 
@@ -16,8 +16,8 @@ See where your coding agent's tokens go, from the logs that Claude Code, Codex a
 HarnessTax offers two things:
 
 - **An analysis of every session on your host.** One command prints an overview and opens a dashboard in your browser.
-- **A plug-in for each agent.** Type `/ht` in Claude Code or Pi, or `ht` in Codex, for the report of the session you
-  are in.
+- **A plug-in for Claude Code, Codex and Pi.** Type `/ht` in Claude Code or Pi, or `ht` in Codex, for the report of the
+  session you are in. In this fork, MCA has its own built-in `/ht` screen ([details](docs/adapters/MCA.md)).
 
 Both run locally and make no model calls, so the analysis adds no cost.
 
@@ -73,6 +73,9 @@ uvx harnesstax all --open
 
 `/ht all` (`ht all` in Codex) shows the overview of every session and writes the dashboard. When you quit Claude
 Code or Pi, the session's report prints in your terminal.
+
+In this fork, MCA has its own built-in `/ht` screen (no plug-in to install; see
+[docs/adapters/MCA.md](docs/adapters/MCA.md)), while Google Antigravity is read from its log files only.
 
 ### From your phone
 
