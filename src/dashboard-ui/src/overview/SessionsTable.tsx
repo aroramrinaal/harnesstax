@@ -1,8 +1,8 @@
 import { useState } from "react";
+import { HarnessMark } from "../components/HarnessMark";
 import { ModelCell } from "../components/ModelName";
 import { SplitBar } from "../components/SplitBar";
 import { dollars, fullDate, projectShort, shortId } from "../lib/format";
-import { harnessColor } from "../lib/harnesses";
 import type { SessionListRow } from "../types";
 
 interface SessionsTableProps {
@@ -53,9 +53,9 @@ function SessionSlot({ current, showHarnessCol, onOpen }: Pick<SessionsTableProp
         {row && (
           <button key={row.path} type="button" className="mrow session-row" disabled={!!row.mca?.excluded} onClick={() => onOpen(row.path + row.session)}>
             {showHarnessCol && (
-              <span className="s-harness">
-                <span className="dot-brand" style={{ background: harnessColor(row.harness) }} aria-hidden="true" />
-                <span>{row.harness}</span>
+              <span className="s-harness" title={row.harness}>
+                <HarnessMark name={row.harness} />
+                <span className="s-harness-name">{row.harness}</span>
               </span>
             )}
             <span className="s-date mono-dim">{fullDate(row.started)}</span>

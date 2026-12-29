@@ -17,6 +17,7 @@
 @import "./shared/rows.css";
 @import "./shared/pager.css";
 @import "./shared/model-name.css";
+@import "./shared/harness-mark.css";
 @import "./shared/cost-parts.css";
 @import "./shared/cost-band.css";
 @import "./shared/tools-table.css";

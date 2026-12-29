@@ -1,4 +1,5 @@
 import { Dropdown } from "../components/Dropdown";
+import { HarnessMark } from "../components/HarnessMark";
 import { SegmentedSwitch } from "../components/SegmentedSwitch";
 import { dollars } from "../lib/format";
 import type { HarnessChoice } from "../types";
@@ -18,12 +19,13 @@ export function HarnessPicker({ choices, active, onSelect }: HarnessPickerProps)
     if (only.key === "all") return null; // no sessions at all
     return (
       <div className="single-tag" aria-label={`Harness: ${only.name}`}>
+        <HarnessMark name={only.name} />
         <span>{only.name}</span>
       </div>
     );
   }
 
-  const dotOf = (c: HarnessChoice) => (c.key === "all" ? undefined : c.color);
+  const iconOf = (c: HarnessChoice) => (c.key === "all" ? undefined : <HarnessMark name={c.name} />);
   if (choices.length <= SWITCH_LIMIT) {
     return (
       <SegmentedSwitch
@@ -31,7 +33,7 @@ export function HarnessPicker({ choices, active, onSelect }: HarnessPickerProps)
         value={active.key}
         onChange={onSelect}
         className="hero-switch"
-        options={choices.map((c) => ({ value: c.key, label: c.key === "all" ? "All" : c.name, dot: dotOf(c) }))}
+        options={choices.map((c) => ({ value: c.key, label: c.key === "all" ? "All" : c.name, icon: iconOf(c) }))}
       />
     );
   }
@@ -40,7 +42,7 @@ export function HarnessPicker({ choices, active, onSelect }: HarnessPickerProps)
       label="Harness"
       value={active.key}
       onChange={onSelect}
-      options={choices.map((c) => ({ value: c.key, label: c.name, dot: dotOf(c), meta: dollars(c.sum.total) }))}
+      options={choices.map((c) => ({ value: c.key, label: c.name, icon: iconOf(c), meta: dollars(c.sum.total) }))}
     />
   );
 }

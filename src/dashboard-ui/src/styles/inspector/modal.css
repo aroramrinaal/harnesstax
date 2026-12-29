@@ -143,3 +143,25 @@
 .modal-notes p {
   margin: 0;
 }
+
+/* On phones the buttons take a row of their own, so the heading has the full width. */
+@media (max-width: 480px) {
+  .modal-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+
+  .modal-id {
+    flex: 1 0 100%;
+    gap: 8px 12px;
+  }
+
+  .modal-nav {
+    width: 100%;
+  }
+
+  .modal-count {
+    margin-right: auto;
+  }
+}

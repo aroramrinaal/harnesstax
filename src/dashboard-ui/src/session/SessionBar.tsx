@@ -1,5 +1,5 @@
+import { HarnessMark } from "../components/HarnessMark";
 import { fullDate, shortId } from "../lib/format";
-import { harnessColor } from "../lib/harnesses";
 import type { SessionReportData } from "../types";
 
 interface SessionBarProps {
@@ -14,7 +14,7 @@ export function SessionBar({ report, live, refreshing, onRefresh }: SessionBarPr
   return (
     <div className="session-top-meta">
       <span className="single-tag">
-        <span className="dot-brand" style={{ background: harnessColor(report.harness) }} aria-hidden="true" />
+        <HarnessMark name={report.harness} />
         <span>{report.harness}</span>
       </span>
       <span className="single-tag">{shortId(report.session)}</span>

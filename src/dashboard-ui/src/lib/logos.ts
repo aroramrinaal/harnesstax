@@ -1,6 +1,9 @@
-/** Lab and provider marks. A one-colour mark is drawn as a CSS mask in the text colour, so it shows on black. */
+/** Harness, lab and provider marks. A one-colour mark is drawn as a CSS mask in the text colour, so it shows on black. */
 import amazon from "../logos/amazon-color.svg";
+import antigravity from "../logos/antigravity-color.svg";
+import claudeCode from "../logos/claude-code-color.svg";
 import claude from "../logos/claude-color.svg";
+import codex from "../logos/codex-color.svg";
 import deepseek from "../logos/deepseek-color.svg";
 import fireworks from "../logos/fireworks-color.svg";
 import gemini from "../logos/gemini-color.svg";
@@ -36,6 +39,13 @@ export interface Logo {
 
 const color = (src: string): Logo => ({ src, mono: false });
 const mono = (src: string): Logo => ({ src, mono: true });
+
+/** The harnesses that have a logo, by the name the reports give them. */
+const HARNESS_LOGOS: Record<string, Logo> = {
+  "Claude Code": color(claudeCode),
+  Codex: color(codex),
+  Antigravity: color(antigravity),
+};
 
 /** The lab behind a model, by what its short name starts with. */
 const MODEL_LOGOS: [RegExp, Logo][] = [
@@ -80,6 +90,10 @@ const PROVIDERS: Record<string, { name: string; logo: Logo }> = {
   stepfun: { name: "StepFun", logo: mono(stepfun) },
   tinker: { name: "Tinker", logo: color(tinker) },
 };
+
+export function harnessLogo(name: string): Logo | null {
+  return Object.hasOwn(HARNESS_LOGOS, name) ? HARNESS_LOGOS[name]! : null;
+}
 
 export function modelLogo(shortName: string): Logo | null {
   const name = shortName.toLowerCase();

@@ -1,3 +1,4 @@
+import { HarnessMark } from "../components/HarnessMark";
 import { SplitBar } from "../components/SplitBar";
 import { dollars, percent, shortNumber } from "../lib/format";
 import type { HarnessChoice } from "../types";
@@ -26,7 +27,7 @@ interface HarnessCardProps {
   onSelect: (key: string) => void;
 }
 
-function HarnessCard({ harness: { key, name, color, sum }, share, onSelect }: HarnessCardProps) {
+function HarnessCard({ harness: { key, name, sum }, share, onSelect }: HarnessCardProps) {
   const average = sum.sessions > 0 ? sum.total / sum.sessions : 0;
   const prefix = sum.prefix_tokens[name];
   const groupShare = (group: string) => percent(sum.total > 0 ? (sum.groups[group] ?? 0) / sum.total : 0);
@@ -35,7 +36,7 @@ function HarnessCard({ harness: { key, name, color, sum }, share, onSelect }: Ha
     <button type="button" className="hcard" onClick={() => onSelect(key)}>
       <div className="hcard-top">
         <span className="hcard-name">
-          <span className="dot-brand" style={{ background: color }} aria-hidden="true" />
+          <HarnessMark name={name} />
           <span>{name}</span>
         </span>
         <span className="hcard-share">{percent(share)}</span>

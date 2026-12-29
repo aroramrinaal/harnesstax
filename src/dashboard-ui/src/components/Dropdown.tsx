@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 export interface DropdownOption<T extends string> {
   value: T;
   label: string;
-  dot?: string;
+  /** Drawn before the label. */
+  icon?: ReactNode;
   /** Drawn in place of `label`, which still names the option for type-ahead and screen readers. */
   content?: ReactNode;
   meta?: string;
@@ -110,7 +111,7 @@ export function Dropdown<T extends string>({
         onClick={() => (open ? close() : show())}
         onKeyDown={onKey}
       >
-        {current?.dot && <span className="dot-brand" style={{ background: current.dot }} aria-hidden="true" />}
+        {current?.icon}
         <span className="dd-val">{current?.content ?? current?.label ?? ""}</span>
         <svg className={`dd-chev${open ? " open" : ""}`} width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -139,7 +140,7 @@ export function Dropdown<T extends string>({
               onPointerMove={() => setActive(i)}
               onClick={() => pick(i)}
             >
-              {o.dot && <span className="dot-brand" style={{ background: o.dot }} aria-hidden="true" />}
+              {o.icon}
               <span className="dd-val">{o.content ?? o.label}</span>
               {o.meta && <span className="dd-meta">{o.meta}</span>}
               <svg className="dd-check" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">

@@ -1,4 +1,4 @@
-/** Each harness's dot colour. */
+/** Each harness's dot colour, for one with no logo. */
 const HARNESS_COLORS: Record<string, string> = {
   "Claude Code": "#d97757",
   Codex: "#7a9dff",

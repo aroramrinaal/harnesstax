@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { CostBand } from "../components/CostBand";
 import { CostBreakdown } from "../components/CostBreakdown";
+import { HarnessMark } from "../components/HarnessMark";
 import { ModelTags } from "../components/ModelName";
 import { RepeatedCalls } from "../components/RepeatedCalls";
 import { sumParts } from "../lib/costs";
 import { dollars, fullDate, heroDollars, percent, shortId, shortNumber, toolLabel } from "../lib/format";
-import { harnessColor } from "../lib/harnesses";
 import type { CostliestOutput, FirstRequest, GroupKey, SessionReportData } from "../types";
 import { Block, Inspector, type InspectorNav } from "./Inspector";
 import { SessionKpis } from "./SessionKpis";
@@ -32,7 +32,7 @@ export function SessionInspector({ report, ...nav }: SessionInspectorProps) {
       heading={
         <>
           <span className="modal-harness">
-            <span className="dot-brand" style={{ background: harnessColor(report.harness) }} aria-hidden="true" />
+            <HarnessMark name={report.harness} />
             <span>{report.harness}</span>
           </span>
           <span className="mono-bright">{shortId(report.session)}</span>

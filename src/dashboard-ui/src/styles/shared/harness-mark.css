@@ -1,0 +1,14 @@
+/* A harness's logo or dot. Set --mark where it should be larger. */
+
+.harness-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--mark, 16px);
+  height: var(--mark, 16px);
+}
+
+.harness-mark .logo-mark {
+  width: 100%;
+  height: 100%;
+}

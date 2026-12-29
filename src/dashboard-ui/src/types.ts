@@ -262,6 +262,5 @@ export type DashboardPayload = OverviewPayload | SingleSessionPayload;
 export interface HarnessChoice {
   key: string;
   name: string;
-  color: string;
   sum: HarnessSum;
 }

@@ -1,10 +1,11 @@
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { useThumb } from "../hooks/useThumb";
 
 export interface SwitchOption<T extends string> {
   value: T;
   label: string;
-  dot?: string;
+  /** Drawn before the label. */
+  icon?: ReactNode;
 }
 
 interface SegmentedSwitchProps<T extends string> {
@@ -42,7 +43,7 @@ export function SegmentedSwitch<T extends string>({
             if (opt.value !== value) onChange(opt.value);
           }}
         >
-          {opt.dot && <span className="dot-brand" style={{ background: opt.dot }} aria-hidden="true" />}
+          {opt.icon}
           <span>{opt.label}</span>
         </button>
       ))}
