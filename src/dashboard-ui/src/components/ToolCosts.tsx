@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { dollars, toolLabel } from "../lib/format";
 import type { ToolCosts } from "../types";
 
@@ -28,6 +29,30 @@ export function ToolCostBar({ tool, max, minWidth = 1.2, unused = false }: ToolC
         )}
       </span>
     </span>
+  );
+}
+
+interface ToolRowsProps<T> {
+  rows: T[];
+  visible: T[];
+  onLeave: () => void;
+  children: (tool: T, index: number) => ReactNode;
+}
+
+/** Keep rows in cost order so a filter can fold them away in place. */
+export function ToolRows<T extends ToolCosts>({ rows, visible, onLeave, children }: ToolRowsProps<T>) {
+  const ranks = new Map(visible.map((tool, i) => [tool, i]));
+  return (
+    <ol className="tk-rows tool-rows" onPointerLeave={onLeave}>
+      {rows.map((tool, i) => {
+        const rank = ranks.get(tool);
+        return (
+          <li key={tool.name} className="tool-slot" inert={rank === undefined}>
+            <div>{children(tool, rank ?? i)}</div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -73,11 +98,9 @@ export function ToolsFoot({ hovered, defsKnown = true, count, limit, showAll, on
       </div>
 
       {/* Two tools over the limit are not worth a button. */}
-      {count > limit + 2 && (
-        <button type="button" className="btn-ghost" onClick={onToggle}>
-          {showAll ? `Show top ${limit}` : `Show all ${count}`}
-        </button>
-      )}
+      <button type="button" className="btn-ghost" inert={count <= limit + 2} onClick={onToggle}>
+        {showAll ? `Show top ${limit}` : `Show all ${count}`}
+      </button>
     </div>
   );
 }

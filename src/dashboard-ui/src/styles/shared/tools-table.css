@@ -69,3 +69,62 @@
     font-size: 11px;
   }
 }
+
+/* Fold the space between rows along with the rows themselves. */
+.tk-rows.tool-rows {
+  gap: 0;
+}
+
+.tool-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 280ms cubic-bezier(.22, .7, .25, 1),
+    margin-top 280ms ease, opacity 160ms ease, visibility 0s;
+}
+
+.tool-slot > div {
+  overflow: hidden;
+}
+
+.tool-slot[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 0s, 160ms;
+}
+
+.tool-slot:not([inert]) ~ .tool-slot:not([inert]) {
+  margin-top: 8px;
+}
+
+#tools .sec-foot {
+  min-height: var(--control);
+}
+
+#tools .sec-foot button[inert] {
+  display: none;
+}
+
+/* When the toggle sits below the legend, fold that line away too. */
+@media (max-width: 440px) {
+  #tools .sec-foot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    min-height: 0;
+  }
+
+  #tools .sec-foot button {
+    margin-top: 12px;
+    overflow: hidden;
+    transition: height 280ms ease, margin-top 280ms ease, opacity 160ms ease;
+  }
+
+  #tools .sec-foot button[inert] {
+    display: block;
+    height: 0;
+    margin-top: 0;
+    border-width: 0;
+    opacity: 0;
+  }
+}

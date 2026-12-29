@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { SegmentedSwitch } from "../components/SegmentedSwitch";
-import { ToolCostBar, ToolsFoot } from "../components/ToolCosts";
+import { ToolCostBar, ToolRows, ToolsFoot } from "../components/ToolCosts";
 import { dollars, percent, toolLabel } from "../lib/format";
 import type { ToolSummaryRow } from "../types";
 
@@ -59,6 +59,7 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
             className="tools-switch"
             value={filter}
             onChange={(next) => {
+              setHovered(null);
               setFilter(next);
               setShowAll(false);
             }}
@@ -81,12 +82,11 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
           <span className="right">Total</span>
         </div>
 
-        <ol className="tk-rows" onPointerLeave={() => setHovered(null)}>
-          {visible.map((t, i) => {
+        <ToolRows rows={tools} visible={visible} onLeave={() => setHovered(null)}>
+          {(t, i) => {
             const unused = t.called === 0;
             return (
-              <li
-                key={t.name}
+              <div
                 className={`mrow tools-row${unused ? " is-waste" : ""}`}
                 onPointerEnter={() => setHovered(t)}
               >
@@ -101,10 +101,10 @@ export function ToolsSection({ tools, total, neverCalledCost }: ToolsSectionProp
                 </span>
                 <span className="mono-dim right">{t.calls.toLocaleString("en-US")}</span>
                 <span className="mono-strong right">{dollars(t.cost)}</span>
-              </li>
+              </div>
             );
-          })}
-        </ol>
+          }}
+        </ToolRows>
       </div>
 
       <ToolsFoot

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { SegmentedSwitch } from "../components/SegmentedSwitch";
-import { ToolCostBar, ToolsFoot } from "../components/ToolCosts";
+import { ToolCostBar, ToolRows, ToolsFoot } from "../components/ToolCosts";
 import { dollars, toolLabel } from "../lib/format";
 import type { SessionTools as SessionToolsData, ToolCosts } from "../types";
 
@@ -59,6 +59,7 @@ export function SessionTools({ tools }: { tools: SessionToolsData }) {
             className="tools-switch"
             value={filter}
             onChange={(next) => {
+              setHovered(null);
               setFilter(next);
               setShowAll(false);
             }}
@@ -80,12 +81,11 @@ export function SessionTools({ tools }: { tools: SessionToolsData }) {
           <span className="right">Total</span>
         </div>
 
-        <ol className="tk-rows" onPointerLeave={() => setHovered(null)}>
-          {visible.map((t, i) => {
+        <ToolRows rows={rows} visible={visible} onLeave={() => setHovered(null)}>
+          {(t, i) => {
             const unused = t.calls === 0;
             return (
-              <li
-                key={t.name}
+              <div
                 className={`mrow session-tools-row${unused ? " is-waste" : ""}`}
                 onPointerEnter={() => setHovered(t)}
               >
@@ -97,10 +97,10 @@ export function SessionTools({ tools }: { tools: SessionToolsData }) {
                 <ToolCostBar tool={t} max={maxCost} unused={unused} />
                 <span className="mono-dim right">{t.calls.toLocaleString("en-US")}</span>
                 <span className="mono-strong right">{dollars(t.cost)}</span>
-              </li>
+              </div>
             );
-          })}
-        </ol>
+          }}
+        </ToolRows>
       </div>
 
       <ToolsFoot
