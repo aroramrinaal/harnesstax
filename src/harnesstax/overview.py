@@ -27,7 +27,7 @@ from .formatting import (COST, END, PALETTES, SHARE, SQUADS, dollars, foreground
 from .report import calls
 from .session import GROUP_LABELS, LABELS, PARTS, group
 
-CACHE_VERSION = 14  # 14: consecutive compaction sizes and direct DeepSeek peak-hour costs
+CACHE_VERSION = 15  # 15: mask and summary counts for each subagent run
 HARNESS_ORDER = ("Claude Code", "Codex", "Pi", "MCA", "Antigravity")
 WORKERS = 8  # at most this many processes read logs at once
 # The table of harnesses: the width of the harness's name (with its indent), then each column's name and width. The

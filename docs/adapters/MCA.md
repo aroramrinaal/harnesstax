@@ -30,15 +30,16 @@ contains a `*Head.jsonl` and any child transcripts. Calls include child and summ
 | `two-stage` | 230 | 3 | 1 | 0 | Sweeps clear 17, 26 and 49 outputs. A billed checkpoint retains 66 messages, followed by 67 more calls. |
 | `one-child` | 14 | 0 | 0 | 1 | Legacy links via tool result and child header. The head makes 2 calls and the child makes 12. |
 | `two-children` | 58 | 0 | 0 | 2 | Explicit start and end events. Count the head’s 9 calls and the children’s 23 and 26 calls once each. |
+| `child-compaction` | 23 | 3 | 0 | 1 | Only the explorer compacted. It cleared five outputs after each of its calls 10, 15 and 19. The parent made two calls. |
 
 ```bash
 ref=../minimal-coding-agent/test/fixtures/reference
 MCA_REFERENCE_DIR="$ref" uv run --extra dev python -m pytest -q tests/test_mca_reference.py
-uv run harnesstax report "$ref"/sessions/two-stage/*Head.jsonl --harness mca --json
+uv run harnesstax report "$ref"/sessions/child-compaction/*Head.jsonl --harness mca --json
 MCA_DATA_DIR="$ref" uv run harnesstax all --harness mca --out /tmp/mca-reference.html --no-link
 ```
 
-The dashboard should show 4 sessions, 3 subagents and 426 calls. For a single-session page,
+The dashboard should show 5 sessions, 4 subagents and 449 calls. For a single-session page,
 replace `--json` with `--out /tmp/mca-session.html --no-link`. See `$ref/README.md` for the
 scenario names and how to run the same checkout through MCA's `/ht` in the TUI lab.
 
@@ -53,7 +54,9 @@ retries and failed attempts. These charges are already in the session total. The
 under “Compaction requests” and their output under “Output”. A failed attempt leaves the history unchanged.
 
 `compactions` counts successful summaries and `mask_compactions` counts mask sweeps across the session and
-its inline agents. The main agent's chart uses only its own `compaction_events`. It shows the next request's
+its inline agents. Each `subagents.runs[]` entry gives that child's own counts under the same field names.
+For `child-compaction`, both the session and child report three mask sweeps. The main agent's chart uses
+only its own `compaction_events`, an empty list in this case. It shows the next request's
 measured input when available. For an intermediate rewrite before another compaction, or at the end of a
 session, it uses MCA's estimate if present. The next request can include new messages.
 

@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import date, datetime
 
@@ -348,6 +348,7 @@ def _subagent_runs(session: Session, result: Split, total: float) -> list[dict]:
         if t.output and t.output in result.items:
             bucket["cost"] = float(bucket["cost"]) + result.items[t.output].cost
 
+    compactions = Counter((event.agent, event.stage) for event in session.compaction_events)
     runs = []
     for agent in session.agents.values():
         if agent.id == "main":
@@ -381,6 +382,8 @@ def _subagent_runs(session: Session, result: Split, total: float) -> list[dict]:
             "models": models,
             "model_uses": _model_uses(session, (c for _, c, _ in entries)),
             "calls": len(entries),
+            "mask_compactions": compactions[agent.id, "mask"],
+            "compactions": compactions[agent.id, "summary"],
             "tool_calls": sum(int(v["calls"]) for v in agent_tools.values()),
             "cost": run_cost,
             "share": _fraction(run_cost, total),

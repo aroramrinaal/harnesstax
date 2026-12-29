@@ -270,7 +270,9 @@ def test_child_compaction_is_billed_once_and_does_not_rewrite_parent_chart(tmp_p
     rep = logs.report(parent, "mca")
     assert rep["mask_compactions"] == rep["compactions"] == 1
     assert rep["compaction_events"] == [] and rep["growth"]["calls"] == 2
-    assert rep["subagents"]["runs"][0]["growth"]["calls"] == 2
+    run = rep["subagents"]["runs"][0]
+    assert run["growth"]["calls"] == 2
+    assert run["mask_compactions"] == run["compactions"] == 1
     assert rep["roles"]["auxiliary"]["cost"] == pytest.approx(0.004)
     assert rep["total"] == pytest.approx(0.104)
 
