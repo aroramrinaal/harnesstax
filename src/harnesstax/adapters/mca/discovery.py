@@ -62,12 +62,22 @@ CREW_TITLE = re.compile(
 )
 
 
-def simulated(request: dict) -> bool:
-    """The Escape simulator echoes a real model name and emits synthetic usage and cost."""
+# Exact wire signatures from Escape's fake_model.py and MCA's tui-preview/mock-llm.mjs.
+# Real and simulated runs can share model IDs, experiment tags, folders and prices.
+_SIMULATOR_IDS = re.compile(r"(gen-fake|gen-mock|chatcmpl-mock)-[0-9]+")
+
+
+def simulation_marker(request: dict) -> str | None:
+    """Report bounded evidence without storing arbitrary upstream names or response IDs."""
+    upstream = request.get("upstream")
+    if upstream in ("FakeModel", "MockProvider", "MockHostA", "MockHostB"):
+        return upstream
     rid = request.get("responseId")
-    return request.get("upstream") == "FakeModel" or (
-        isinstance(rid, str) and re.fullmatch(r"gen-fake-[0-9]+", rid) is not None
-    )
+    if rid == "gen-mock":
+        return rid
+    if isinstance(rid, str) and (match := _SIMULATOR_IDS.fullmatch(rid)):
+        return match[1] + "-N"
+    return None
 
 
 def fork_boundary(header: dict) -> int:

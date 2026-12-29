@@ -8,7 +8,7 @@ from pathlib import Path
 from ...formatting import dollars, listing
 from ...session import Call, CompactionEvent, Item, Session, ToolCall
 from .. import Interned
-from .discovery import fork_boundary, simulated
+from .discovery import fork_boundary, simulation_marker
 from .messages import Slot, context_items, message_slot, parse_usage, response_items, stored_message_len
 from .pricing import INR_PER_USD, resolve_price
 
@@ -126,7 +126,7 @@ def load_agent(path: Path, rows: list[dict], header: dict, agent_id: str, role: 
             chash = str(r.get("context") or current_context_hash or "")
             prefix = contexts.get(chash) or [Item("harness_prompt", None)]
             target_slots = active_slots if in_task else committed_slots
-            if simulated(r):
+            if simulation_marker(r):
                 # A later real call can still send this reply as context. Don't register fake tools.
                 if r.get("joined") is not False and not partial:
                     msg = r.get("message") or {}
@@ -203,7 +203,7 @@ def _emit_compaction_requests(row: dict, agent_id: str, default_provider: str, d
     """Emit every summary request in a `compaction` line as an `auxiliary` call (even when compaction errored)."""
     indices: list[int] = []
     for creq in row.get("requests") or []:
-        if not isinstance(creq, dict) or not creq.get("usage") or simulated(creq):
+        if not isinstance(creq, dict) or not creq.get("usage") or simulation_marker(creq):
             continue
         cu = parse_usage(creq.get("usage"))
         cprov = str(creq.get("provider") or default_provider)

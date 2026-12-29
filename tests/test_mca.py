@@ -654,7 +654,11 @@ def test_mca_child_with_missing_parent_remains_visible(tmp_path, monkeypatch):
     assert len(mca.load(mca.sessions()[0]).calls) == 1
 
 
-@pytest.mark.parametrize("marker", [{"responseId": "gen-fake-12"}, {"upstream": "FakeModel"}])
+@pytest.mark.parametrize("marker", [
+    {"responseId": "gen-fake-12"}, {"upstream": "FakeModel"},
+    {"responseId": "gen-mock"}, {"responseId": "gen-mock-4"}, {"responseId": "chatcmpl-mock-17"},
+    {"upstream": "MockProvider"}, {"upstream": "MockHostA"}, {"upstream": "MockHostB"},
+])
 def test_simulated_experiment_stays_in_inventory_without_cost(tmp_path, marker):
     path = tmp_path / "ses_mock.jsonl"
     write(path, [_header(path.stem, extra={"launch": {"tags": {"experiment": "escape"}}}),
@@ -671,6 +675,7 @@ def test_simulated_experiment_stays_in_inventory_without_cost(tmp_path, marker):
         row, = scope["mca_extra"]
         assert row["mca"]["category"] == "experiment"
         assert row["mca"]["excluded"] == "simulated"
+        assert len(row["mca"]["simulation_markers"]) == 1
     assert sums["unpriced"] == 0
     assert "simulated" in overview.notes(sums, [])[0]
 
@@ -688,6 +693,9 @@ def test_mixed_simulation_keeps_real_context_and_skips_fake_summary(tmp_path):
     call, = session.calls
     assert call.new and call.new[0].part == "response"
     assert session.mca["simulated_calls"] == 2
+    assert session.mca["simulation_markers"] == ["gen-fake-N"]
+    notes = overview.notes(overview.summarize([logs.report(path, "mca")]), [])
+    assert any("2 simulated requests" in note for note in notes)
     assert not session.mca["simulated_only"]
     sums = overview.summarize([logs.report(path, "mca")])["all"]
     assert sums["sessions"] == sums["calls"] == 1
@@ -705,3 +713,29 @@ def test_simulated_child_does_not_inflate_parent(tmp_path):
     assert sums["calls"] == 1 and sums["subagents"]["started"] == 0
     row, = sums["mca_extra"]
     assert row["session"] == "ses_child" and row["mca"]["excluded"] == "simulated"
+
+
+@pytest.mark.parametrize("rid", ["gen-mock-real", "gen-mock-1a", "chatcmpl-mock-", "gen-fake", None])
+def test_real_experiment_with_simulator_like_text_is_still_counted(tmp_path, rid):
+    path = tmp_path / "ses_real.jsonl"
+    write(path, [_header(path.stem, cwd="/mock/escape", extra={"launch": {"tags": {"experiment": "escape"}}}),
+                 _req(2, 1, 0, {"promptTokens": 300, "completionTokens": 50},
+                      {"role": "assistant", "content": "MockProvider gen-mock-1"},
+                      upstream="MockProviderBackup", responseId=rid, cost=0.00001)])
+    r = logs.report(path, "mca")
+    assert r["mca"]["simulation_markers"] == []
+    assert overview.calls(r) == 1 and r["total"] > 0
+
+
+def test_mock_summary_and_inherited_mock_request_do_not_hide_real_fork(tmp_path):
+    path = tmp_path / "ses_fork.jsonl"
+    usage = {"promptTokens": 300, "completionTokens": 50}
+    write(path, [_header(path.stem, extra={"parent": {"id": "ses_source", "seq": 2}}),
+                 _req(2, 1, 0, usage, {}, upstream="MockHostA"),
+                 {"seq": 3, "type": "compaction", "stage": "summary", "error": "failed",
+                  "requests": [{"usage": usage, "responseId": "chatcmpl-mock-33"}]},
+                 _req(4, 2, 1, usage, {}, responseId="real")])
+    r = logs.report(path, "mca")
+    assert r["mca"]["simulation_markers"] == ["chatcmpl-mock-N"]
+    assert r["mca"]["simulated_calls"] == 1
+    assert overview.calls(r) == 1 and r["total"] > 0

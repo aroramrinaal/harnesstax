@@ -29,9 +29,21 @@ The cost view rolls subagent calls into their parents. **Excluded** lists top-le
 no recorded usage or no applicable price, including the model hint and outcome when available.
 Their cost is unknown. Search by session ID to find children and forks of that session.
 
-**Simulated** lists runs from the Escape fake model separately from missing usage. HarnessTax
-recognizes the exact upstream `FakeModel` or a response ID matching `gen-fake-` followed only by
-digits. It ignores those requests and their synthetic costs, even in mixed transcripts. Real
+**Simulated** lists runs from known simulators separately from missing usage. The adapter checks
+each request, including compaction requests, against these exact markers. Here N means one or more
+decimal digits.
+
+| Simulator | Upstream | Response ID |
+| --- | --- | --- |
+| Escape | `FakeModel` | `gen-fake-N` |
+| MCA preview lab | `MockProvider`, `MockHostA`, `MockHostB` | `gen-mock`, `gen-mock-N`, `chatcmpl-mock-N` |
+
+Either field suffices. Matching is case sensitive. The dashboard shows the matching marker and
+supports searching for it. Search **All MCA transcripts** for `simulated` to include mixed runs.
+Experiment tags, model names, prompt text, prices and folder names alone never trigger exclusion.
+A new simulator with no recognized marker will still count if it supplies priced usage.
+
+HarnessTax ignores simulated requests and their synthetic costs, even in mixed transcripts. Real
 requests in the same experiment still count. A simulated reply can appear as context in a later
 real call. The launch category and original MCA files stay unchanged.
 

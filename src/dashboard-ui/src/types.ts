@@ -82,6 +82,7 @@ export interface SessionListRow {
     attempts?: number;
     excluded?: string;
     simulated_calls?: number;
+    simulation_markers?: string[];
     finish?: string;
     nested?: boolean;
   };

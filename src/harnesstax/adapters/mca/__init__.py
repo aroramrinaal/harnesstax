@@ -26,7 +26,7 @@ from .discovery import (
     rolled_up,
     sessions,
     sessions_dir,
-    simulated,
+    simulation_marker,
     subagent_logs,
 )
 from .pricing import INR_PER_USD
@@ -54,7 +54,8 @@ def _metadata(header: dict, rows: list[dict]) -> dict:
     end = next((r for r in reversed(local) if r.get("type") == "task_end"), {})
     auxiliary = [q for row in local if row.get("type") == "compaction"
                  for q in row.get("requests") or [] if isinstance(q, dict)]
-    fake = sum(map(simulated, requests)) + sum(map(simulated, auxiliary))
+    markers = [marker for req in requests + auxiliary if (marker := simulation_marker(req))]
+    fake = len(markers)
     last = requests[-1] if requests else {}
     model = last.get("model") or header.get("model")
     launch = header.get("launch") or {}
@@ -62,6 +63,7 @@ def _metadata(header: dict, rows: list[dict]) -> dict:
         "category": category(header, title if isinstance(title, str) else ""),
         "finish": last.get("finishReason"),
         "simulated_calls": fake,
+        "simulation_markers": sorted(set(markers)),
         "simulated_only": bool(fake and fake == len(requests) + len(auxiliary)),
         "forked_from": (header.get("parent") or {}).get("id"),
         "parent_session": launch.get("parentSessionId") or (launch.get("tags") or {}).get("host_session"),

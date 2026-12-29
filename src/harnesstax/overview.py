@@ -60,7 +60,7 @@ def collect(found: list[tuple[str, Path]], progress=None) -> tuple[list[dict], l
             key = [CACHE_VERSION, __version__, zone, prices_hash] + [[str(f), f.stat().st_size, f.stat().st_mtime_ns]
                                                                      for f in files]
             if harness == "mca":
-                key.append("exclude-simulated-v2")
+                key.append("exclude-simulated-v3")
         except OSError:  # gone since it was found, or a broken link
             failed.append(path)
             continue
@@ -456,6 +456,11 @@ def notes(summary: dict, failed: list[Path]) -> list[str]:
         requests = sum(row["mca"]["simulated_calls"] for row in simulated)
         out.append(f"{plural(len(simulated), 'simulated MCA session')} "
                    f"({plural(requests, 'request')}) excluded from usage and cost totals.")
+    mixed = sum(row.get("mca", {}).get("simulated_calls", 0)
+                for key in ("sessions_list", "mca_extra") for row in summary["all"].get(key, [])
+                if row.get("mca", {}).get("excluded") != "simulated")
+    if mixed:
+        out.append(f"{plural(mixed, 'simulated request')} excluded within other MCA sessions.")
     missing = sum(1 for row in summary["all"].get("mca_extra", [])
                   if row["mca"].get("excluded") == "no usage")
     if missing:

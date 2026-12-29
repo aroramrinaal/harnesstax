@@ -54,6 +54,8 @@ export function useSessionFilters(rows: SessionListRow[], pageSize: number) {
       return (
         [r.mca?.category, r.mca?.status, r.mca?.finish, r.mca?.parent_session, r.mca?.forked_from, r.mca?.excluded]
           .some((field) => field?.toLowerCase().includes(q)) ||
+        r.mca?.simulation_markers?.some((marker) => marker.toLowerCase().includes(q)) ||
+        (!!r.mca?.simulated_calls && "simulated".includes(q)) ||
         r.cwd.toLowerCase().includes(q) ||
         r.session.toLowerCase().includes(q) ||
         r.harness.toLowerCase().includes(q) ||
