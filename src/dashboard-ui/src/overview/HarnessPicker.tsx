@@ -18,7 +18,6 @@ export function HarnessPicker({ choices, active, onSelect }: HarnessPickerProps)
     if (only.key === "all") return null; // no sessions at all
     return (
       <div className="single-tag" aria-label={`Harness: ${only.name}`}>
-        <span className="dot-brand" style={{ background: only.color }} aria-hidden="true" />
         <span>{only.name}</span>
       </div>
     );
