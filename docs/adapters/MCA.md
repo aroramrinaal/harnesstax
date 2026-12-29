@@ -14,6 +14,25 @@ Under `~/.local/share/mca/` (or `$XDG_DATA_HOME/mca`; set `MCA_DATA_DIR` to read
 
 The transcript points to its blobs by hash. A copied folder works too, as long as `blobs/` comes with it.
 
+Removing a Git worktree leaves the transcript and blobs in MCA's data directory, provided that directory is
+outside the worktree. Regenerate the dashboard to refresh folder availability. Sessions from unavailable local
+folders keep their original paths, history and costs. The indicator only checks whether the folder is accessible.
+
+## Compaction accounting
+
+Masking replaces old tool results with short placeholders. It makes no model request. A summary replaces
+older messages with a checkpoint and keeps a tail of recent messages. The next ordinary request includes
+that new context. Its input charge is separate from the cost of producing the checkpoint.
+
+In the JSON report, `roles.auxiliary` includes both input and output for summary requests, including billed
+retries and failed attempts. These charges are already in the session total. The cost split places their input
+under “Compaction requests” and their output under “Output”. A failed attempt leaves the history unchanged.
+
+`compactions` counts successful summaries and `mask_compactions` counts mask sweeps across the session and
+its inline agents. The main agent's chart uses only its own `compaction_events`. It shows the next request's
+measured input when available. For an intermediate rewrite before another compaction, or at the end of a
+session, it uses MCA's estimate if present. The next request can include new messages.
+
 ## How it was made
 
 MCA logs everything the report needs, so the adapter only reads files: no plug-in, and no change to MCA. It replays the

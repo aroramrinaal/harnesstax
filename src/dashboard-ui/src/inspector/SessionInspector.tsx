@@ -46,6 +46,7 @@ export function SessionInspector({ report, ...nav }: SessionInspectorProps) {
         </h3>
         <div className="modal-meta">
           {report.cwd && <span className="modal-path" title={report.cwd}>{report.cwd}</span>}
+          {report.project_unavailable && <span className="part-tag">Folder unavailable · Session saved</span>}
           {report.models.length > 0 && <ModelTags uses={report.model_uses} />}
         </div>
       </div>

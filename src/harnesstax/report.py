@@ -135,7 +135,9 @@ def calls(r: dict) -> int:
 def _headline(r: dict, money) -> str:
     """The second line: the cost, the calls, the subagents and the compactions."""
     subs, c = r["subagents"]["started"], r["compactions"]
-    masks = sum(1 for ev in r.get("compaction_events") or () if ev.get("stage") == "mask")
+    masks = r.get("mask_compactions")
+    if masks is None:
+        masks = sum(1 for ev in r.get("compaction_events") or () if ev.get("stage") == "mask")
     text = f"{money(r['total'])}{' at API prices' if r['unit'] == '$' else ''} · {plural(calls(r), 'model call')}"
     text += f" · {plural(subs, 'subagent')}" if subs else " · no subagents"
     if c and masks:

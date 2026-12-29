@@ -80,6 +80,13 @@ function SessionSlot({ current, showHarnessCol, onOpen }: Pick<SessionsTableProp
 function Project({ row }: { row: SessionListRow }) {
   const path = row.cwd ? projectShort(row.cwd, 34) : shortId(row.session);
   const start = path.lastIndexOf("/") + 1;
+  if (row.project_unavailable) {
+    return (
+      <span className="s-project" title={`${row.cwd} · Folder unavailable on this host. Session saved.`}>
+        <span className="s-folder"><small className="mono-dim">Unavailable · </small>{path.slice(start)}</span>
+      </span>
+    );
+  }
   return (
     <span className="s-project" title={row.cwd || row.session}>
       <span>{path.slice(0, start)}</span>

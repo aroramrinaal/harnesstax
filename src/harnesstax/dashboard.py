@@ -15,6 +15,7 @@ from functools import cache
 from pathlib import Path
 
 from . import prices
+from .adapters.mca.discovery import project_unavailable
 
 _ASSETS_DIR = Path(__file__).with_name("dashboard_assets")
 
@@ -103,6 +104,10 @@ def session_payload(report: dict, live: bool = False) -> dict:
         "report": report,
         "made": f"{now:%b} {now.day}, {now.year} at {now:%H:%M}",
     }
+    if project_unavailable(report):
+        payload["report"] = {**report, "project_unavailable": True}
+    elif report.get("project_unavailable"):
+        payload["report"] = {k: v for k, v in report.items() if k != "project_unavailable"}
     if live:
         payload["live"] = True
     return payload

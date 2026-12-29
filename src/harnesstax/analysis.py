@@ -45,6 +45,7 @@ def analyze(session: Session, result: Split) -> dict:
         "growth": _growth(session, result),
         "subagents": _subagents(session, result, total),
         "compactions": session.compactions,
+        "mask_compactions": sum(ev.stage == "mask" for ev in session.compaction_events),
         "compaction_events": _compaction_events(session, result),
         "copied": session.copied,
         "days": _days(session, result),
@@ -303,15 +304,16 @@ def _compaction_events(session: Session, result: Split) -> list[dict]:
         return []
     main_calls = [c for c in session.calls if c.agent == "main" and c.role == "main" and c.usage.input]
     events: list[dict] = []
-    for ev in session.compaction_events:
-        if ev.agent != "main":
-            continue
+    main_events = [ev for ev in session.compaction_events if ev.agent == "main"]
+    for i, ev in enumerate(main_events):
         before_call = ev.calls_before
         has_after = ev.calls_before < len(main_calls)
         after_call = ev.calls_before + 1 if has_after else None
         prev_in = main_calls[ev.calls_before - 1].usage.input if 0 < ev.calls_before <= len(main_calls) else 0
         before = ev.used or prev_in
-        after = main_calls[ev.calls_before].usage.input if has_after else ev.after_estimate
+        # Only the final rewrite before a request can use that request's measured input.
+        another = i + 1 < len(main_events) and main_events[i + 1].calls_before == before_call
+        after = main_calls[before_call].usage.input if has_after and not another else ev.after_estimate
         freed = max(0, before - after) if before and after is not None else 0
         cost = sum(result.calls[idx].total for idx in ev.aux_calls if 0 <= idx < len(result.calls))
         events.append({

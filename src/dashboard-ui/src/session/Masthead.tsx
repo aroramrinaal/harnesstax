@@ -28,7 +28,7 @@ export function Masthead({ report, groups, activeGroup, onActiveGroup }: Masthea
           <SessionIdentity report={report} />
         </div>
         {report.growth && (
-          <ContextRamp growth={report.growth} compactionEvents={report.compaction_events} />
+          <ContextRamp growth={report.growth} compactionEvents={report.compaction_events} unit={report.unit} />
         )}
       </div>
 
@@ -56,7 +56,7 @@ function SessionStats({ report }: { report: SessionReportData }) {
   const calls = callCount(report.roles);
   const { started } = report.subagents;
   const toolsCalled = report.tools.by_tool.filter((t) => t.calls > 0).length;
-  const maskCount = (report.compaction_events ?? []).filter((e) => e.stage === "mask").length;
+  const maskCount = report.mask_compactions ?? (report.compaction_events ?? []).filter((e) => e.stage === "mask").length;
   return (
     <div className="hero-meta">
       <span className="hero-stat">
@@ -103,6 +103,7 @@ function SessionIdentity({ report }: { report: SessionReportData }) {
           {report.cwd}
         </span>
       )}
+      {report.project_unavailable && <span className="part-tag">Folder unavailable · Session saved</span>}
       {report.models.length > 0 && <ModelTags uses={report.model_uses} />}
       {roles.length > 1 && (
         <div className="role-pills">

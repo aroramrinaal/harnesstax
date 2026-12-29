@@ -6,6 +6,7 @@ import type { CompactionEvent, ContextGrowth } from "../types";
 interface ContextRampProps {
   growth: ContextGrowth;
   compactionEvents?: CompactionEvent[];
+  unit?: string;
   title?: string;
 }
 
@@ -24,7 +25,7 @@ interface SeriesPoint {
  * fixed-prefix floor, crossover call pin (RQ3), and interactive hover inspection. Falls back to the
  * 3-point curve when a legacy payload omits `series`.
  */
-export function ContextRamp({ growth, compactionEvents = [], title = "Context growth" }: ContextRampProps) {
+export function ContextRamp({ growth, compactionEvents = [], unit = "$", title = "Context growth" }: ContextRampProps) {
   const gradId = useId();
   const prefGradId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -329,6 +330,9 @@ export function ContextRamp({ growth, compactionEvents = [], title = "Context gr
                 <span className="ramp-chip-stage">{isSummary ? "S" : "M"}</span>
                 {at && <span className="ramp-chip-at">{at}</span>}
                 {range && <b>{range}</b>}
+                {isSummary && ev.cost > 0 && unit === "$" && (
+                  <span title="Summary request cost including output">{ev.cost < 0.01 ? `$${ev.cost.toFixed(6)}` : dollars(ev.cost)}</span>
+                )}
               </span>
             );
           })}

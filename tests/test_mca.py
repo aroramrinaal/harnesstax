@@ -203,6 +203,78 @@ def test_two_stage_compaction_mask_and_summary(tmp_path):
     assert "Compactions: 1 mask (1.8K→600), 1 summary (630→500)." in rendered
 
 
+def test_compaction_retries_consecutive_rewrites_and_resume(tmp_path):
+    usage = {"promptTokens": 1000, "cachedTokens": 700, "completionTokens": 100}
+    model = {"provider": "openrouter", "model": "tencent/hy4.1-flash"}
+    reply = {"role": "assistant", "content": "ok"}
+    summary = {"type": "compaction", "stage": "summary", "used": 800}
+    request = {**model, "usage": usage}
+    path = write(tmp_path / "ses_retries.jsonl", [
+        _header("ses_retries", **model),
+        {"type": "prompt"},
+        {"type": "message", "message": {"role": "user", "content": "start"}},
+        _req(4, 1, 1, usage, reply, **model, cost=0.01),
+        {**summary, "error": "failed", "requests": [{**request, "cost": 0.002}]},
+        _req(6, 2, 2, usage, reply, **model, cost=0.01),
+        {"type": "message", "message": {"role": "tool", "tool_call_id": "a", "content": "x" * 2000}},
+        {"type": "compaction", "stage": "mask", "used": 1500, "afterTokens": 800,
+         "masked": ["a"], "placeholders": {"a": "[cleared]"}},
+        {**summary, "kept": 1, "replaced": 3, "afterTokens": 400,
+         "message": {"role": "user", "content": _blob(tmp_path, "checkpoint")},
+         "requests": [{**request, "responseId": "late"}, {**request, "cost": 0.004}]},
+        _req(10, 3, 2, {**usage, "promptTokens": 420, "cachedTokens": 0}, reply, **model, cost=0.01),
+        {"type": "task_end", "status": "done"},
+        {"type": "late_cost", "responseId": "late", "cost": 0.003},
+        {"type": "prompt"},
+        {"type": "message", "message": {"role": "user", "content": "continue"}},
+        _req(15, 1, 4, usage, reply, **model, cost=0.01),
+    ])
+    s = mca.load(path)
+    rep = analyze(s, split(s))
+    assert s.calls[2].keep == 1  # failed attempt didn't replace the original user message
+    assert s.calls[5].keep == 0
+    assert [(it.part, it.chars) for it in s.calls[5].new] == [("summary", 10), ("tool_output", 9)]
+    assert s.calls[5].new[1].masked
+    assert s.calls[6].keep == 2  # checkpoint and masked tail persist into the next prompt
+    assert rep["compactions"] == 1 and rep["growth"]["calls"] == 4
+    mask, checkpoint = rep["compaction_events"]
+    assert (mask["after"], mask["freed"], mask["cost"]) == (800, 700, 0)
+    assert (checkpoint["after"], checkpoint["freed"]) == (420, 380)
+    assert checkpoint["cost"] == pytest.approx(0.007)
+    assert rep["roles"]["auxiliary"]["calls"] == 3
+    assert rep["roles"]["auxiliary"]["cost"] == pytest.approx(0.009)
+    assert rep["total"] == pytest.approx(0.049)
+
+
+def test_child_compaction_is_billed_once_and_does_not_rewrite_parent_chart(tmp_path):
+    usage = {"promptTokens": 500, "completionTokens": 20}
+    model = {"provider": "openrouter", "model": "tencent/hy4.1-flash"}
+    reply = {"role": "assistant", "content": "ok"}
+    parent = write(tmp_path / "ses_head.jsonl", [
+        _header("ses_head", **model),
+        _req(2, 1, 0, usage, reply, **model, cost=0.01),
+        {"type": "subagent", "event": "start", "session": "ses_child", "agent": "review"},
+        _req(4, 2, 1, usage, reply, **model, cost=0.02),
+    ])
+    write(tmp_path / "ses_child.jsonl", [
+        _header("ses_child", **model),
+        {"type": "prompt"},
+        {"type": "message", "message": {"role": "tool", "tool_call_id": "t", "content": "old output"}},
+        {"type": "compaction", "stage": "mask", "masked": ["t"], "placeholders": {"t": "[old]"}},
+        _req(5, 1, 1, usage, reply, **model, cost=0.03),
+        {"type": "compaction", "stage": "summary", "kept": 0, "replaced": 2,
+         "message": {"role": "user", "content": "summary"},
+         "requests": [{**model, "usage": usage, "cost": 0.004}]},
+        _req(7, 2, 1, usage, reply, **model, cost=0.04),
+    ])
+    rep = logs.report(parent, "mca")
+    assert rep["mask_compactions"] == rep["compactions"] == 1
+    assert rep["compaction_events"] == [] and rep["growth"]["calls"] == 2
+    assert rep["subagents"]["runs"][0]["growth"]["calls"] == 2
+    assert rep["roles"]["auxiliary"]["cost"] == pytest.approx(0.004)
+    assert rep["total"] == pytest.approx(0.104)
+
+
 def test_mask_reused_tool_call_id_only_masks_oldest_unmasked_slot(tmp_path):
     """When a model reuses a `tool_call_id` (e.g. `call_0`) in a later protected turn, Stage-1 mask must only replace
     the oldest unmasked slot and leave the newer protected tool output intact."""
@@ -424,6 +496,28 @@ def test_pricing_opencode_go_openrouter_late_cost_sarvam_and_titles(tmp_path):
     sv_rep = analyze(sv_s, split(sv_s))
     assert sv_rep["unit"] == "$" and abs(sv_rep["total"] - (14.0 / mca.INR_PER_USD)) < 1e-6
     assert any("INR" in n for n in sv_rep["notes"])
+
+
+def test_removed_project_keeps_session_and_refreshes_cached_dashboard(tmp_path):
+    project = tmp_path / "worktree"
+    project.mkdir()
+    path = write(mca.sessions_dir() / "project" / "ses_saved.jsonl", [
+        _header("ses_saved", cwd=str(project)),
+        {"type": "context", "hash": "ctx1", "system": _blob(mca.data_dir(), "system")},
+        _req(3, 1, 0, {"promptTokens": 100, "completionTokens": 10}, {"role": "assistant", "content": "ok"}),
+    ])
+    found = [("mca", path)]
+    original = overview.collect(found)[0][0]
+    assert not original.get("project_unavailable")
+    project.rmdir()
+    assert path in mca.sessions()
+    reports, failed = overview.collect(found)
+    assert not failed and reports == [{**original, "project_unavailable": True}]
+    row = overview.summarize(reports)["all"]["sessions_list"][0]
+    assert row["project_unavailable"] and row["cwd"] == str(project)
+    assert dashboard.session_payload(original)["report"]["project_unavailable"]
+    project.mkdir()
+    assert overview.collect(found)[0] == [original]
 
 
 def test_overview_dashboard_trash_index_and_short_id(tmp_path):

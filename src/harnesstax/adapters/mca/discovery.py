@@ -24,6 +24,19 @@ def sessions_dir() -> Path:
     return data_dir() / "sessions"
 
 
+def project_unavailable(report: dict) -> bool:
+    """Check local MCA projects at display time. Imported transcripts may refer to another host."""
+    if report.get("harness") != "MCA" or not isinstance(report.get("cwd"), str):
+        return False
+    cwd = Path(report["cwd"])
+    if not cwd.is_absolute() or not Path(report["path"]).is_relative_to(sessions_dir()):
+        return False
+    try:
+        return not cwd.is_dir()
+    except (OSError, ValueError):
+        return True
+
+
 def read_header(path: Path) -> dict:
     """First line of an MCA transcript (its `session` header), or {} if unreadable."""
     try:

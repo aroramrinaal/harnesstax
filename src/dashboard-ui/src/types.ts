@@ -74,6 +74,7 @@ export interface SubagentSummary {
 }
 
 export interface SessionListRow {
+  project_unavailable?: boolean;
   harness: string;
   session: string;
   path: string;
@@ -179,6 +180,7 @@ export interface SessionSubagents {
 }
 
 export interface SessionReportData {
+  project_unavailable?: boolean;
   harness: string;
   session: string;
   path: string;
@@ -196,6 +198,7 @@ export interface SessionReportData {
   growth: ContextGrowth | null;
   subagents: SessionSubagents;
   compactions: number;
+  mask_compactions?: number;
   compaction_events?: CompactionEvent[];
   days: Record<string, Record<string, number>>;
   unpriced: string[];

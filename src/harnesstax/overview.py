@@ -21,12 +21,13 @@ from pathlib import Path
 
 from . import __version__, logs, prices
 from .adapters import can_read_zst
+from .adapters.mca.discovery import project_unavailable
 from .formatting import (COST, END, PALETTES, SHARE, SQUADS, dollars, foreground, listing, paint, paint_spans,
                          parts_table, percent, plural, printable, share_out, shorten, terminal_styles, wrap)
 from .report import calls
 from .session import GROUP_LABELS, LABELS, PARTS, group
 
-CACHE_VERSION = 13  # raise it when the report's data changes (13: compaction_events and unmasked tool output counts)
+CACHE_VERSION = 14  # 14: consecutive compaction sizes and direct DeepSeek peak-hour costs
 HARNESS_ORDER = ("Claude Code", "Codex", "Pi", "MCA", "Antigravity")
 WORKERS = 8  # at most this many processes read logs at once
 # The table of harnesses: the width of the harness's name (with its indent), then each column's name and width. The
@@ -80,7 +81,12 @@ def collect(found: list[tuple[str, Path]], progress=None) -> tuple[list[dict], l
                 continue
             cache_file.write_text(json.dumps({"key": key, "report": report}, default=str))
             reports.append(report)
-    return _one_per_session(reports), failed
+    reports = _one_per_session(reports)
+    # Removing or recreating a worktree doesn't touch the cached transcript.
+    for report in reports:
+        if project_unavailable(report):
+            report["project_unavailable"] = True
+    return reports, failed
 
 
 def _one_per_session(reports: list[dict]) -> list[dict]:
@@ -268,6 +274,7 @@ def _merge(tables: list[dict]) -> dict:
 def _row(r: dict) -> dict:
     """What the dashboard lists about a session."""
     return {"harness": r["harness"], "session": r["session"], "path": r["path"], "cwd": r["cwd"],
+            **({"project_unavailable": True} if r.get("project_unavailable") else {}),
             "started": r["started"], "models": r["models"], "model_uses": r["model_uses"], "total": r["total"],
             "calls": calls(r),
             "groups": {g: _group(r, g) for g in GROUP_LABELS}}

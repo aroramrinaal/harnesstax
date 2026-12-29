@@ -7,14 +7,13 @@ export function SessionKpis({ report }: { report: SessionReportData }) {
   const { subagents, tools, growth } = report;
   const roles = roleCounts(report.roles);
   const toolsUsed = tools.by_tool.filter((t) => t.calls > 0).length;
-  const maskCount = (report.compaction_events ?? []).filter((e) => e.stage === "mask").length;
+  const maskCount = report.mask_compactions ?? (report.compaction_events ?? []).filter((e) => e.stage === "mask").length;
   const totalCompactions = report.compactions + maskCount;
-  const compactionNote =
-    maskCount > 0
-      ? [maskCount > 0 && `${maskCount} ${maskCount === 1 ? "mask" : "masks"}`, report.compactions > 0 && `${report.compactions} ${report.compactions === 1 ? "summary" : "summaries"}`]
-          .filter(Boolean)
-          .join("  ")
-      : undefined;
+  const compactionNote = [
+    maskCount > 0 && plural(maskCount, "mask"),
+    report.compactions > 0 && `${report.compactions} ${report.compactions === 1 ? "summary" : "summaries"}`,
+    report.roles.auxiliary && dollars(report.roles.auxiliary.cost),
+  ].filter(Boolean).join(" · ");
   return (
     <dl className="kpi-grid">
       <Kpi
