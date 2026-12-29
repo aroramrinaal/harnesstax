@@ -47,6 +47,8 @@ def render(r: dict, theme: str | None = None, body: bool = False) -> str:
     split into the groups, stands above it."""
     if not calls(r):
         # (A harness writes its log before the first call.)
+        if r.get("mca", {}).get("simulated_only"):
+            return "HarnessTax: simulated MCA session excluded from usage and cost totals."
         if r.get("mca", {}).get("attempts"):
             return "HarnessTax: MCA recorded requests without token usage. Cost unknown."
         return ALL_COPIED if r.get("copied") else NO_CALLS

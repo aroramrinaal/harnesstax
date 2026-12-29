@@ -26,6 +26,7 @@ from .discovery import (
     rolled_up,
     sessions,
     sessions_dir,
+    simulated,
     subagent_logs,
 )
 from .pricing import INR_PER_USD
@@ -51,12 +52,17 @@ def _metadata(header: dict, rows: list[dict]) -> dict:
     local = list(own_rows(rows, header))
     requests = [r for r in local if r.get("type") == "request"]
     end = next((r for r in reversed(local) if r.get("type") == "task_end"), {})
+    auxiliary = [q for row in local if row.get("type") == "compaction"
+                 for q in row.get("requests") or [] if isinstance(q, dict)]
+    fake = sum(map(simulated, requests)) + sum(map(simulated, auxiliary))
     last = requests[-1] if requests else {}
     model = last.get("model") or header.get("model")
     launch = header.get("launch") or {}
     return {
         "category": category(header, title if isinstance(title, str) else ""),
         "finish": last.get("finishReason"),
+        "simulated_calls": fake,
+        "simulated_only": bool(fake and fake == len(requests) + len(auxiliary)),
         "forked_from": (header.get("parent") or {}).get("id"),
         "parent_session": launch.get("parentSessionId") or (launch.get("tags") or {}).get("host_session"),
         "created": header.get("t") or "", "attempts": len(requests),
@@ -88,6 +94,8 @@ def load(path: str | Path) -> Session:
         meta = _metadata(child_header, child_rows)
         meta.update(category="subagent", parent_session=session.id)
         session.mca.setdefault("children", {})[child_id] = meta
+        if meta["simulated_only"]:
+            continue
         if not role_name:
             tags = (child_header.get("launch") or {}).get("tags") or {}
             role_name = tags.get("role") or "subagent"
@@ -95,6 +103,11 @@ def load(path: str | Path) -> Session:
         child_tools = load_agent(child_path, child_rows, child_header, child_id, "subagent", session, prefixes, notes)
         tools_logged = tools_logged or child_tools
 
+    fake = session.mca["simulated_calls"] + sum(
+        child["simulated_calls"] for child in session.mca.get("children", {}).values()
+    )
+    if fake:
+        session.notes.append(f"Excluded {fake} simulated MCA request{'s' if fake != 1 else ''} from usage and cost.")
     session.tool_defs_logged = tools_logged
     session.notes.extend(notes.render())
     return session

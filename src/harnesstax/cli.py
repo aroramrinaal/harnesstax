@@ -191,7 +191,7 @@ def _report_command(argv: list[str]) -> int:
     wants_ui = bool(args.open or args.port is not None or args.out is not None or args.live)
     if not wants_ui:
         return 0
-    if not calls(result):
+    if not calls(result) and not result.get("mca", {}).get("simulated_only"):
         return 0
 
     live = bool(args.live)
@@ -205,7 +205,7 @@ def _report_command(argv: list[str]) -> int:
         def _latest() -> dict:
             try:
                 fresh = report(path, args.harness)
-                if calls(fresh):
+                if calls(fresh) or fresh.get("mca", {}).get("simulated_only"):
                     last_good[0] = fresh
             except Exception:
                 pass  # tolerate transient mid-write reads while the session is actively appending

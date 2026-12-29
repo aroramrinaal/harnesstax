@@ -652,3 +652,56 @@ def test_mca_child_with_missing_parent_remains_visible(tmp_path, monkeypatch):
     write(folder / f"{parent}.jsonl", [_header(parent)])
     assert mca.sessions() == [folder / f"{parent}.jsonl"]
     assert len(mca.load(mca.sessions()[0]).calls) == 1
+
+
+@pytest.mark.parametrize("marker", [{"responseId": "gen-fake-12"}, {"upstream": "FakeModel"}])
+def test_simulated_experiment_stays_in_inventory_without_cost(tmp_path, marker):
+    path = tmp_path / "ses_mock.jsonl"
+    write(path, [_header(path.stem, extra={"launch": {"tags": {"experiment": "escape"}}}),
+                 _req(2, 1, 0, {"promptTokens": 300, "completionTokens": 50},
+                      {"role": "assistant", "content": "ok"}, cost=0.00001, **marker)])
+    r = logs.report(path, "mca")
+    assert "simulated MCA session" in report.render(r)
+    out = tmp_path / "simulated.html"
+    assert cli.main(["report", str(path), "--harness", "mca", "--no-link", "--out", str(out)]) == 0
+    assert '"simulated_only":true' in out.read_text()
+    sums = overview.summarize([r])
+    for scope in (sums["all"], sums["harnesses"]["MCA"]):
+        assert scope["sessions"] == scope["calls"] == scope["total"] == 0
+        row, = scope["mca_extra"]
+        assert row["mca"]["category"] == "experiment"
+        assert row["mca"]["excluded"] == "simulated"
+    assert sums["unpriced"] == 0
+    assert "simulated" in overview.notes(sums, [])[0]
+
+
+def test_mixed_simulation_keeps_real_context_and_skips_fake_summary(tmp_path):
+    path = tmp_path / "ses_mixed.jsonl"
+    usage = {"promptTokens": 500, "completionTokens": 25}
+    reply = {"role": "assistant", "content": "gen-fake-1"}
+    write(path, [_header(path.stem, extra={"category": "experiment"}),
+                 _req(2, 1, 0, usage, reply, responseId="gen-fake-1"),
+                 _req(3, 2, 1, usage, reply, responseId="gen-fake-1-real"),
+                 {"seq": 4, "type": "compaction", "stage": "summary", "error": "failed",
+                  "requests": [{"usage": usage, "responseId": "gen-fake-2"}]}])
+    session = mca.load(path)
+    call, = session.calls
+    assert call.new and call.new[0].part == "response"
+    assert session.mca["simulated_calls"] == 2
+    assert not session.mca["simulated_only"]
+    sums = overview.summarize([logs.report(path, "mca")])["all"]
+    assert sums["sessions"] == sums["calls"] == 1
+    assert sums["total"] > 0 and not sums["mca_extra"]
+
+
+def test_simulated_child_does_not_inflate_parent(tmp_path):
+    path = tmp_path / "ses_parent.jsonl"
+    usage = {"promptTokens": 500, "completionTokens": 25}
+    write(path, [_header(path.stem), _req(2, 1, 0, usage, {})])
+    write(tmp_path / "ses_child.jsonl", [
+        _header("ses_child", extra={"category": "subagent", "launch": {"parentSessionId": path.stem}}),
+        _req(2, 1, 0, usage, {}, upstream="FakeModel")])
+    sums = overview.summarize([logs.report(path, "mca")])["all"]
+    assert sums["calls"] == 1 and sums["subagents"]["started"] == 0
+    row, = sums["mca_extra"]
+    assert row["session"] == "ses_child" and row["mca"]["excluded"] == "simulated"

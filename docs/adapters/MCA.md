@@ -29,6 +29,12 @@ The cost view rolls subagent calls into their parents. **Excluded** lists top-le
 no recorded usage or no applicable price, including the model hint and outcome when available.
 Their cost is unknown. Search by session ID to find children and forks of that session.
 
+**Simulated** lists runs from the Escape fake model separately from missing usage. HarnessTax
+recognizes the exact upstream `FakeModel` or a response ID matching `gen-fake-` followed only by
+digits. It ignores those requests and their synthetic costs, even in mixed transcripts. Real
+requests in the same experiment still count. A simulated reply can appear as context in a later
+real call. The launch category and original MCA files stay unchanged.
+
 Launch category, task outcome and cost coverage are independent. `other` means the launcher was
 unrecognized. A canceled task can have a partial first response, a completed tool call or several
 billable turns. A provider error can recur across prompts. HarnessTax counts recorded token usage

@@ -8,3 +8,5 @@ build/
 dist/
 paper/data/
 paper/out/
+.env
+.DS_Store

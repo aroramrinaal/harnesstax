@@ -23,10 +23,11 @@ const categories = [
 
 /** Every session, with its filters, pages and the inspector that a row opens. */
 export function SessionsSection({ rows, extra = EMPTY, reports, showHarnessCol }: SessionsSectionProps) {
-  const [scope, setScope] = useState(rows.length ? "priced" : "excluded");
+  const simulated = extra.filter((r) => r.mca?.excluded === "simulated");
+  const [scope, setScope] = useState(rows.length ? "priced" : simulated.length ? "simulated" : "excluded");
   const inventory = useMemo(() => [...rows.filter((r) => r.mca), ...extra], [rows, extra]);
-  const excluded = extra.filter((r) => r.mca?.excluded);
-  const children = extra.length - excluded.length;
+  const excluded = extra.filter((r) => r.mca?.excluded && r.mca.excluded !== "simulated");
+  const children = extra.length - excluded.length - simulated.length;
   const views = [
     { value: "priced", label: "In cost totals", meta: String(rows.length) },
     ...(showHarnessCol ? [{ value: "mca", label: "MCA in cost totals", meta: String(inventory.length - extra.length) }] : []),
@@ -35,13 +36,15 @@ export function SessionsSection({ rows, extra = EMPTY, reports, showHarnessCol }
       value, label, meta: String(inventory.filter((r) => r.mca?.category === value).length),
     })),
     { value: "lineage", label: "Any fork origin", meta: String(inventory.filter((r) => r.mca?.forked_from).length) },
+    ...(simulated.length ? [{ value: "simulated", label: "Simulated", meta: String(simulated.length) }] : []),
     { value: "excluded", label: "Excluded", meta: String(excluded.length) },
   ];
   const scoped = useMemo(() => {
     if (scope === "priced") return rows;
     if (scope === "mca") return rows.filter((r) => r.mca);
     if (scope === "all") return inventory;
-    if (scope === "excluded") return extra.filter((r) => r.mca?.excluded);
+    if (scope === "simulated") return extra.filter((r) => r.mca?.excluded === "simulated");
+    if (scope === "excluded") return extra.filter((r) => r.mca?.excluded && r.mca.excluded !== "simulated");
     if (scope === "lineage") return inventory.filter((r) => r.mca?.forked_from);
     return inventory.filter((r) => r.mca?.category === scope);
   }, [rows, extra, inventory, scope]);
@@ -96,6 +99,9 @@ export function SessionsSection({ rows, extra = EMPTY, reports, showHarnessCol }
           <button onClick={() => setScope("all")}>{inventory.length} MCA transcripts</button>
           <button onClick={() => setScope(showHarnessCol ? "mca" : "priced")}>{inventory.length - extra.length} MCA in cost totals</button>
           <button onClick={() => setScope("subagent")}>{children} subagents included in parents</button>
+          {simulated.length > 0 && (
+            <button onClick={() => setScope("simulated")}>{simulated.length} simulated</button>
+          )}
           <button onClick={() => setScope("excluded")}>{excluded.length} excluded</button>
         </div>
       )}

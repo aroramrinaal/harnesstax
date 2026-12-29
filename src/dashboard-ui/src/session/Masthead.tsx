@@ -15,6 +15,15 @@ interface MastheadProps {
 /** The session's cost and what it was, beside how its context grew, over the ribbon of its cost groups. */
 export function Masthead({ report, groups, activeGroup, onActiveGroup }: MastheadProps) {
   const unused = report.tools.never_called_cost ?? 0;
+  if (report.mca?.simulated_only && !callCount(report.roles)) {
+    return (
+      <section id="overview" aria-labelledby="hero-total">
+        <h2 id="hero-total" className="sec-title">Simulated MCA session</h2>
+        <p>Excluded from usage and cost totals. The local simulator supplied the response data.</p>
+        <SessionIdentity report={report} />
+      </section>
+    );
+  }
   return (
     <section id="overview" aria-labelledby="hero-total">
       <div className={`autopsy-hero${report.growth ? "" : " solo"}`}>

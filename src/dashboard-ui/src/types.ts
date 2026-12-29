@@ -81,6 +81,7 @@ export interface SessionListRow {
     status?: string;
     attempts?: number;
     excluded?: string;
+    simulated_calls?: number;
     finish?: string;
     nested?: boolean;
   };
@@ -191,6 +192,7 @@ export interface SessionSubagents {
 }
 
 export interface SessionReportData {
+  mca?: { simulated_only?: boolean; simulated_calls?: number };
   project_unavailable?: boolean;
   harness: string;
   session: string;

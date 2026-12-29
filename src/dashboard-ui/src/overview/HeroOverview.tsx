@@ -17,8 +17,8 @@ export function HeroOverview({ active, harnesses, activeGroup, onHoverGroup, onS
   if (!sum.sessions && sum.mca_extra?.length) {
     return (
       <section id="overview" aria-labelledby="hero-total">
-        <h2 id="hero-total" className="sec-title">Cost unknown</h2>
-        <p>No MCA session has enough usage and pricing data for a cost total.</p>
+        <h2 id="hero-total" className="sec-title">No sessions in cost totals</h2>
+        <p>See the session list for simulation, usage and pricing details.</p>
       </section>
     );
   }

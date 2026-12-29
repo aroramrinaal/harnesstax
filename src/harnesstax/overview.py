@@ -59,6 +59,8 @@ def collect(found: list[tuple[str, Path]], progress=None) -> tuple[list[dict], l
             files = [path, *logs.read_with(harness, path)]
             key = [CACHE_VERSION, __version__, zone, prices_hash] + [[str(f), f.stat().st_size, f.stat().st_mtime_ns]
                                                                      for f in files]
+            if harness == "mca":
+                key.append("exclude-simulated-v2")
         except OSError:  # gone since it was found, or a broken link
             failed.append(path)
             continue
@@ -222,7 +224,7 @@ def _sum(rs: list[dict], excluded=()) -> dict:
                       "squads": [_squad(r) for r in rs if r["subagents"]["started"] > r["subagents"]["unpriced"]]},
         "sessions_list": [_row(r) for r in rs],
         "mca_extra": [_excluded_row(r) for r in excluded] + [
-            _child_row(r, run) for r in [*rs, *excluded] if r.get("mca") for run in r["subagents"]["runs"]
+            row for r in [*rs, *excluded] if r.get("mca") for row in _children(r)
         ],
     }
 
@@ -292,7 +294,22 @@ def _row(r: dict) -> dict:
 
 def _excluded_row(r: dict) -> dict:
     reason = "unpriced" if calls(r) else "no usage"
-    return {**_row(r), "mca": {**r["mca"], "excluded": reason}}
+    if r["mca"].get("simulated_only"):
+        reason = "simulated"
+    row = _row(r)
+    row["mca"]["excluded"] = reason
+    return row
+
+
+def _children(r: dict):
+    for run in r["subagents"]["runs"]:
+        yield _child_row(r, run)
+    # Simulated children stay in the inventory without inflating agent counts.
+    for sid, meta in r["mca"].get("children", {}).items():
+        if meta.get("simulated_only"):
+            row = _row({**r, "mca": meta, "models": [], "model_uses": []})
+            yield {**row, "session": sid, "started": meta["created"], "calls": 0, "total": 0,
+                   "groups": {}, "mca": {**meta, "excluded": "simulated"}}
 
 
 def _child_row(r: dict, run: dict) -> dict:
@@ -433,6 +450,12 @@ def notes(summary: dict, failed: list[Path]) -> list[str]:
     out, and those whose calls to them count as $0), one for logs that could not be read. The README says how to add
     prices; the dashboard holds the rest."""
     out = []
+    simulated = [row for row in summary["all"].get("mca_extra", [])
+                 if row["mca"].get("excluded") == "simulated"]
+    if simulated:
+        requests = sum(row["mca"]["simulated_calls"] for row in simulated)
+        out.append(f"{plural(len(simulated), 'simulated MCA session')} "
+                   f"({plural(requests, 'request')}) excluded from usage and cost totals.")
     missing = sum(1 for row in summary["all"].get("mca_extra", [])
                   if row["mca"].get("excluded") == "no usage")
     if missing:

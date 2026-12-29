@@ -66,6 +66,7 @@ function SessionSlot({ current, showHarnessCol, onOpen }: Pick<SessionsTableProp
                   {row.mca.category}
                   {row.mca.forked_from && row.mca.category !== "fork" && " · fork"}
                   {row.mca.nested && " · opens parent"}
+                  {!!row.mca.simulated_calls && !row.mca.excluded && ` · ${row.mca.simulated_calls} simulated calls excluded`}
                   {row.mca.excluded && (
                     <>
                       {" · "}{row.mca.excluded} · {row.mca.attempts} attempt{row.mca.attempts === 1 ? "" : "s"}

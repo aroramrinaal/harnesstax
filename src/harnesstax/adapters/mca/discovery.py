@@ -62,6 +62,14 @@ CREW_TITLE = re.compile(
 )
 
 
+def simulated(request: dict) -> bool:
+    """The Escape simulator echoes a real model name and emits synthetic usage and cost."""
+    rid = request.get("responseId")
+    return request.get("upstream") == "FakeModel" or (
+        isinstance(rid, str) and re.fullmatch(r"gen-fake-[0-9]+", rid) is not None
+    )
+
+
 def fork_boundary(header: dict) -> int:
     parent = header.get("parent")
     if isinstance(parent, dict) and parent.get("id") and type(parent.get("seq")) is int:
