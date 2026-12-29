@@ -18,6 +18,30 @@ Removing a Git worktree leaves the transcript and blobs in MCA's data directory,
 outside the worktree. Regenerate the dashboard to refresh folder availability. Sessions from unavailable local
 folders keep their original paths, history and costs. The indicator only checks whether the folder is accessible.
 
+## Replay real sessions
+
+With sibling checkouts, run these from the HarnessTax root. The [adapter test](../../tests/test_mca_reference.py)
+checks these recordings in `../minimal-coding-agent/test/fixtures/reference/sessions/`. Each folder
+contains a `*Head.jsonl` and any child transcripts. Calls include child and summary requests.
+
+| Scenario | Calls | Mask sweeps | Summaries | Subagents | What to check |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `mask-only` | 124 | 1 | 0 | 0 | 33 tool outputs cleared, then 49 more calls. HarnessTax shows OpenCode Go usage at API-equivalent prices. |
+| `two-stage` | 230 | 3 | 1 | 0 | Sweeps clear 17, 26 and 49 outputs. A billed checkpoint retains 66 messages, followed by 67 more calls. |
+| `one-child` | 14 | 0 | 0 | 1 | Legacy links via tool result and child header. The head makes 2 calls and the child makes 12. |
+| `two-children` | 58 | 0 | 0 | 2 | Explicit start and end events. Count the head’s 9 calls and the children’s 23 and 26 calls once each. |
+
+```bash
+ref=../minimal-coding-agent/test/fixtures/reference
+MCA_REFERENCE_DIR="$ref" uv run --extra dev python -m pytest -q tests/test_mca_reference.py
+uv run harnesstax report "$ref"/sessions/two-stage/*Head.jsonl --harness mca --json
+MCA_DATA_DIR="$ref" uv run harnesstax all --harness mca --out /tmp/mca-reference.html --no-link
+```
+
+The dashboard should show 4 sessions, 3 subagents and 426 calls. For a single-session page,
+replace `--json` with `--out /tmp/mca-session.html --no-link`. See `$ref/README.md` for the
+scenario names and how to run the same checkout through MCA's `/ht` in the TUI lab.
+
 ## Compaction accounting
 
 Masking replaces old tool results with short placeholders. It makes no model request. A summary replaces
