@@ -23,13 +23,12 @@ import subprocess
 import sys
 import time
 import webbrowser
-from contextlib import contextmanager
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Callable
 
-from . import dashboard, overview, prices, serve, sessionui
+from . import coin, dashboard, overview, prices, serve, sessionui
 from .adapters import claude_code, codex
-from .formatting import PALETTES, WIDTH, plural, terminal_styles
+from .formatting import PALETTES, WIDTH
 from .logs import HARNESSES, TITLES, detect, everywhere, find_id, latest, report, written_by
 from .report import NO_CALLS, calls, render, summary
 
@@ -58,11 +57,6 @@ LOCK_EXPIRES = 300
 PARENTS = 4  # how far up the process tree to look for the terminal the agent runs in
 # A shell that runs a hook command exits with it; a shell in a terminal's foreground means the agent has exited.
 SHELLS = {"sh", "dash", "bash", "zsh", "fish", "ksh", "tcsh", "csh", "nu"}
-
-# What `harnesstax all` shows on a terminal at once, while it finds and reads the logs, which takes a few seconds even
-# when nothing is new: a coin, and beside it how far the reading has got.
-COIN = (" ▄▀▀▀▄", " █ $ █", " ▀▄▄▄▀")
-WORKING = "HarnessTax accountant is working…"
 
 
 class Problem(Exception):
@@ -352,7 +346,7 @@ def _all(argv: list[str]) -> int:
     background = args.background or bool(os.environ.get("HARNESSTAX_AGAIN"))
     link = None
     server = None
-    with _working(theme) as progress:  # reading the logs and starting the link's server
+    with coin.working(theme) as progress:  # reading the logs and starting the link's server
         sums, notes, path = (everything(args.folders, args.out, progress, args.harness)
                              if args.harness else everything(args.folders, args.out, progress))
         # The link shows the dashboard at its usual place only (unless --port is given), so that writing one
@@ -451,57 +445,6 @@ def everything(folders: list[Path] | None = None, out: Path | None = None,
     if not sums["all"]["sessions"]:
         return sums, notes, None
     return sums, notes, dashboard.write(sums, reports, out or serve.page(), notes, _where(folders, harness))
-
-
-@contextmanager
-def _working(theme: str | None) -> Iterator[Callable[[int, int], None] | None]:
-    """While `all` finds and reads the logs: a coin on stderr at once, with how far the reading has got beside it,
-    then nothing left of either, so that the overview starts where the coin was. Only on a terminal that can move its
-    cursor: never for a hook, Pi's panel or Codex, which read the output. Gives the function that shows how far the
-    reading has got, or None. On a terminal too narrow for the coin, the line of progress alone."""
-    width = _live(sys.stderr)
-    if not width:
-        yield None
-        return
-    styles = terminal_styles(PALETTES[theme], False) if theme else {}
-    bold, gray = styles.get("title", ("", "")), styles.get("muted", ("", ""))
-
-    def drawn(line: str) -> str:
-        """A line of the coin: a gray rim (silver, and calm) around a bold $."""
-        rim = re.sub(r"[^ $]+", lambda run: f"{gray[0]}{run[0]}{gray[1]}", line)  # each run of blocks, gray
-        return rim.replace("$", f"{bold[0]}${bold[1]}")
-
-    coin = width > len(COIN[1]) + 2 + len(WORKING)
-    if coin:  # its last line is the line of progress; the cursor stays on it
-        name = "HarnessTax"
-        sys.stderr.write(f"{drawn(COIN[0])}\n{drawn(COIN[1])}  {bold[0]}{name}{bold[1]}{WORKING[len(name):]}\n"
-                         f"{drawn(COIN[2])}")
-        sys.stderr.flush()
-
-    def show(n: int, total: int) -> None:
-        """Rewrite the line of progress: how many of the `total` logs to read have been read."""
-        lead = f"{COIN[2]}  " if coin else "HarnessTax: "
-        text = f"reading {n:,} of {plural(total, 'session log')}…"[: width - 1 - len(lead)]  # cut to fit the line
-        sys.stderr.write(f"\r{drawn(lead) if coin else lead}{gray[0]}{text}{gray[1]}\x1b[K")
-        sys.stderr.flush()
-
-    try:
-        yield show
-    finally:  # the line of progress, then each line of the coin above it (erasing the screen to its end instead
-        # would, in tmux, keep the coin in the scrollback)
-        sys.stderr.write("\r\x1b[2K" + "\x1b[A\x1b[2K" * (len(COIN) - 1 if coin else 0))
-        sys.stderr.flush()
-
-
-def _live(stream) -> int:
-    """The width of the terminal `stream` writes to, if it is one whose cursor can move; else 0: a pipe or a file (a
-    hook's output, Pi's panel), or a terminal that says it is dumb, as the one Codex gives a command."""
-    try:
-        if not stream.isatty() or os.environ.get("TERM") == "dumb":
-            return 0
-        return os.get_terminal_size(stream.fileno()).columns
-    except (AttributeError, OSError, ValueError):  # no file behind the stream (under a test, say)
-        return 0
 
 
 def _where(folders: list[Path] | None, harness: str | None = None) -> str:

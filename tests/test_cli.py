@@ -10,7 +10,7 @@ import types
 import pytest
 from test_report import uncolored
 
-from harnesstax import cli, dashboard, logs, overview, prices, serve
+from harnesstax import cli, coin, dashboard, logs, overview, prices, serve
 from harnesstax.analysis import analyze
 from harnesstax.formatting import BOLD, END, FULL, PALETTES, foreground
 from harnesstax.report import render
@@ -678,7 +678,7 @@ ERASE = "\r\x1b[2K" + "\x1b[A\x1b[2K" * 2  # the line of progress, then the two 
 
 
 def test_all_shows_a_coin_at_once_on_a_terminal_and_leaves_a_clean_screen(computer, capsys, monkeypatch):
-    monkeypatch.setattr(cli, "_live", lambda stream: 80)  # stderr is a terminal 80 columns wide
+    monkeypatch.setattr(coin, "live", lambda stream: 80)  # stderr is a terminal 80 columns wide
     monkeypatch.setenv("NO_COLOR", "1")
     before = []
     read = cli.everything
@@ -692,7 +692,7 @@ def test_all_shows_a_coin_at_once_on_a_terminal_and_leaves_a_clean_screen(comput
 
 def test_the_coin_is_silver_and_never_gold(computer, capsys, monkeypatch):
     """Gold is the accumulated context's: the coin's rim is gray, its $ and the name bold, how far it got gray."""
-    monkeypatch.setattr(cli, "_live", lambda stream: 80)
+    monkeypatch.setattr(coin, "live", lambda stream: 80)
     monkeypatch.setattr(cli, "_theme", lambda: "dark")
     monkeypatch.delenv("COLORTERM", raising=False)
     assert cli.main(["all", _logs(computer), "--no-link"]) == 0
@@ -705,14 +705,14 @@ def test_the_coin_is_silver_and_never_gold(computer, capsys, monkeypatch):
 
 
 def test_a_terminal_too_narrow_for_the_coin_gets_the_line_of_progress_alone(computer, capsys, monkeypatch):
-    monkeypatch.setattr(cli, "_live", lambda stream: 30)
+    monkeypatch.setattr(coin, "live", lambda stream: 30)
     monkeypatch.setenv("NO_COLOR", "1")
     assert cli.main(["all", _logs(computer), "--no-link"]) == 0
     assert capsys.readouterr().err == "\rHarnessTax: reading 1 of 1 se\x1b[K\r\x1b[2K"  # 29 columns: no wrap
 
 
 def test_the_coin_goes_even_when_all_stops_early(computer, capsys, monkeypatch):
-    monkeypatch.setattr(cli, "_live", lambda stream: 80)
+    monkeypatch.setattr(coin, "live", lambda stream: 80)
     monkeypatch.setenv("NO_COLOR", "1")
 
     def stop(*args):
@@ -724,7 +724,7 @@ def test_the_coin_goes_even_when_all_stops_early(computer, capsys, monkeypatch):
 
 def test_the_coin_never_shows_for_a_hook(computer, capsys, monkeypatch):
     """A hook answers with one JSON message on stdout, which Claude Code and Codex read; and its stderr is theirs."""
-    monkeypatch.setattr(cli, "_live", lambda stream: pytest.fail("a hook has no terminal to draw on"))
+    monkeypatch.setattr(coin, "live", lambda stream: pytest.fail("a hook has no terminal to draw on"))
     _cc_log(computer / ".claude" / "projects" / "-w" / "s1.jsonl")
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(
         {"hook_event_name": "UserPromptExpansion", "prompt": "/ht all", "transcript_path": ""})))
@@ -740,16 +740,16 @@ def test_only_a_terminal_whose_cursor_can_move_gets_the_coin(monkeypatch, tmp_pa
     import pty
     import struct
     import termios
-    assert cli._live(io.StringIO()) == 0
+    assert coin.live(io.StringIO()) == 0
     with open(tmp_path / "out.txt", "w") as file:
-        assert cli._live(file) == 0
+        assert coin.live(file) == 0
     main, side = pty.openpty()
     fcntl.ioctl(side, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 100, 0, 0))
     with os.fdopen(side, "w") as terminal:
         monkeypatch.setenv("TERM", "xterm-256color")
-        assert cli._live(terminal) == 100
+        assert coin.live(terminal) == 100
         monkeypatch.setenv("TERM", "dumb")
-        assert cli._live(terminal) == 0
+        assert coin.live(terminal) == 0
     os.close(main)
 
 

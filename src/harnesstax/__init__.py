@@ -11,6 +11,7 @@ How a report is made, module by module:
   formatting.py how the text writes numbers, wraps its lines and colors them
   logs.py       where each harness keeps its logs; prices.py what each model costs
   cli.py        the commands, and the hooks the plug-ins run
+  coin.py       the coin `harnesstax all` shows on a terminal while it reads the logs
 """
 
 __version__ = "0.1.4"
