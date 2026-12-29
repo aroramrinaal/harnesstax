@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Dropdown } from "../components/Dropdown";
 import { SegmentedSwitch } from "../components/SegmentedSwitch";
 import { SessionInspector } from "../inspector/SessionInspector";
@@ -9,23 +9,52 @@ import { useSessionFilters } from "./useSessionFilters";
 
 interface SessionsSectionProps {
   rows: SessionListRow[];
+  extra?: SessionListRow[];
   reports: Record<string, SessionReportData>;
   showHarnessCol: boolean;
 }
 
 const PAGE_SIZE = 15;
+const EMPTY: SessionListRow[] = [];
+const categories = [
+  ["main", "Main"], ["fork", "Forks"], ["subagent", "Subagents"],
+  ["worker", "Agent workers"], ["experiment", "Experiments"], ["other", "Other launches"],
+] as const;
 
 /** Every session, with its filters, pages and the inspector that a row opens. */
-export function SessionsSection({ rows, reports, showHarnessCol }: SessionsSectionProps) {
-  const list = useSessionFilters(rows, PAGE_SIZE);
+export function SessionsSection({ rows, extra = EMPTY, reports, showHarnessCol }: SessionsSectionProps) {
+  const [scope, setScope] = useState(rows.length ? "priced" : "excluded");
+  const inventory = useMemo(() => [...rows.filter((r) => r.mca), ...extra], [rows, extra]);
+  const excluded = extra.filter((r) => r.mca?.excluded);
+  const children = extra.length - excluded.length;
+  const views = [
+    { value: "priced", label: "In cost totals", meta: String(rows.length) },
+    ...(showHarnessCol ? [{ value: "mca", label: "MCA in cost totals", meta: String(inventory.length - extra.length) }] : []),
+    { value: "all", label: "All MCA transcripts", meta: String(inventory.length) },
+    ...categories.map(([value, label]) => ({
+      value, label, meta: String(inventory.filter((r) => r.mca?.category === value).length),
+    })),
+    { value: "lineage", label: "Any fork origin", meta: String(inventory.filter((r) => r.mca?.forked_from).length) },
+    { value: "excluded", label: "Excluded", meta: String(excluded.length) },
+  ];
+  const scoped = useMemo(() => {
+    if (scope === "priced") return rows;
+    if (scope === "mca") return rows.filter((r) => r.mca);
+    if (scope === "all") return inventory;
+    if (scope === "excluded") return extra.filter((r) => r.mca?.excluded);
+    if (scope === "lineage") return inventory.filter((r) => r.mca?.forked_from);
+    return inventory.filter((r) => r.mca?.category === scope);
+  }, [rows, extra, inventory, scope]);
+  const list = useSessionFilters(scoped, PAGE_SIZE);
   const [openPath, setOpenPath] = useState<string | null>(null);
 
   const { filtered } = list;
-  const openIndex = openPath ? filtered.findIndex((r) => r.path === openPath) : -1;
-  const openReport = openIndex >= 0 ? reports[filtered[openIndex]!.path] : undefined;
+  const inspectable = useMemo(() => filtered.filter((r) => !r.mca?.excluded), [filtered]);
+  const openIndex = openPath ? inspectable.findIndex((r) => (r.path + r.session) === openPath) : -1;
+  const openReport = openIndex >= 0 ? reports[inspectable[openIndex]!.path] : undefined;
   const openAt = (index: number) => {
-    const row = filtered[index];
-    if (row) setOpenPath(row.path);
+    const row = inspectable[index];
+    if (row) setOpenPath(row.path + row.session);
   };
 
   return (
@@ -36,6 +65,9 @@ export function SessionsSection({ rows, reports, showHarnessCol }: SessionsSecti
         </h2>
 
         <div className="sessions-controls">
+          {inventory.length > 0 && (
+            <Dropdown align="left" label="Session category" value={scope} options={views} onChange={setScope} />
+          )}
           <input
             type="search"
             className="search-box"
@@ -59,6 +91,14 @@ export function SessionsSection({ rows, reports, showHarnessCol }: SessionsSecti
         </div>
       </div>
 
+      {inventory.length > 0 && (
+        <div className="mca-counts">
+          <button onClick={() => setScope("all")}>{inventory.length} MCA transcripts</button>
+          <button onClick={() => setScope(showHarnessCol ? "mca" : "priced")}>{inventory.length - extra.length} MCA in cost totals</button>
+          <button onClick={() => setScope("subagent")}>{children} subagents included in parents</button>
+          <button onClick={() => setScope("excluded")}>{excluded.length} excluded</button>
+        </div>
+      )}
       <SessionsTable rows={list.pageRows} pageSize={PAGE_SIZE} showHarnessCol={showHarnessCol} onOpen={setOpenPath} />
       <Pager page={list.page} pageSize={PAGE_SIZE} count={filtered.length} onPage={list.setPage} />
 
@@ -66,7 +106,7 @@ export function SessionsSection({ rows, reports, showHarnessCol }: SessionsSecti
         <SessionInspector
           report={openReport}
           index={openIndex}
-          totalCount={filtered.length}
+          totalCount={inspectable.length}
           onClose={() => setOpenPath(null)}
           onPrev={() => openAt(openIndex - 1)}
           onNext={() => openAt(openIndex + 1)}

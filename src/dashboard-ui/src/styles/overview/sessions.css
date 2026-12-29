@@ -128,7 +128,7 @@
     padding: 12px;
   }
 
-  .s-project { grid-column: 1; grid-row: 1; }
+  .session-project { grid-column: 1; grid-row: 1; }
   .s-cost { grid-column: 2; grid-row: 1; }
   .s-arrow { grid-column: 3; grid-row: 1; }
   .s-date { grid-column: 1; grid-row: 2; font-size: 12px; }
@@ -154,3 +154,25 @@
 .session-row {
   animation: tk-rise 200ms ease-out;
 }
+
+.mca-counts {
+  display: flex;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+
+.mca-counts button, .session-project small {
+  font: 400 12px/1.5 var(--mono);
+  color: var(--ink-2);
+}
+
+.mca-counts button:hover, .mca-counts button:focus-visible {
+  color: var(--ink-bright);
+  text-decoration: underline;
+}
+
+.session-project { display: grid; min-width: 0; }
+.session-project small { white-space: normal; overflow-wrap: anywhere; }
+.session-row:disabled { cursor: default; user-select: text; }
+.session-row:disabled .s-split { visibility: hidden; }

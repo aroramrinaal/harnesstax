@@ -52,6 +52,8 @@ export function useSessionFilters(rows: SessionListRow[], pageSize: number) {
       if (model !== "all" && !r.model_uses.some((use) => modelKey(use) === model)) return false;
       if (!q) return true;
       return (
+        [r.mca?.category, r.mca?.status, r.mca?.finish, r.mca?.parent_session, r.mca?.forked_from, r.mca?.excluded]
+          .some((field) => field?.toLowerCase().includes(q)) ||
         r.cwd.toLowerCase().includes(q) ||
         r.session.toLowerCase().includes(q) ||
         r.harness.toLowerCase().includes(q) ||

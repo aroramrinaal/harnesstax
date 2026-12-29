@@ -30,9 +30,10 @@ def analyze(session: Session, result: Split) -> dict:
     return {
         "harness": session.harness,
         "session": session.id,
+        **({"mca": session.mca} if session.mca else {}),
         "path": session.path,
         "cwd": session.cwd,
-        "started": times[0] if times else "",
+        "started": times[0] if times else session.mca.get("created", ""),
         "ended": times[-1] if times else "",
         "unit": result.unit,
         "models": _models(session, counted),

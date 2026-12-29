@@ -51,7 +51,7 @@ function SessionSlot({ current, showHarnessCol, onOpen }: Pick<SessionsTableProp
     <li className="fold" inert={!current}>
       <div>
         {row && (
-          <button key={row.path} type="button" className="mrow session-row" onClick={() => onOpen(row.path)}>
+          <button key={row.path} type="button" className="mrow session-row" disabled={!!row.mca?.excluded} onClick={() => onOpen(row.path + row.session)}>
             {showHarnessCol && (
               <span className="s-harness">
                 <span className="dot-brand" style={{ background: harnessColor(row.harness) }} aria-hidden="true" />
@@ -59,16 +59,36 @@ function SessionSlot({ current, showHarnessCol, onOpen }: Pick<SessionsTableProp
               </span>
             )}
             <span className="s-date mono-dim">{fullDate(row.started)}</span>
-            <Project row={row} />
+            <div className="session-project">
+              <Project row={row} />
+              {row.mca && (
+                <small title={[row.session, row.mca.parent_session, row.mca.forked_from].filter(Boolean).join(" · ")}>
+                  {row.mca.category}
+                  {row.mca.forked_from && row.mca.category !== "fork" && " · fork"}
+                  {row.mca.nested && " · opens parent"}
+                  {row.mca.excluded && (
+                    <>
+                      {" · "}{row.mca.excluded} · {row.mca.attempts} attempt{row.mca.attempts === 1 ? "" : "s"}
+                      <br />
+                      {row.mca.status?.replaceAll("_", " ")}
+                      {row.mca.finish === "tool_calls" && " after tool call"}
+                      {row.mca.finish === "interrupted" && " during response"}
+                      <br />
+                      {row.session}
+                    </>
+                  )}
+                </small>
+              )}
+            </div>
             <span className="s-model mono-dim">
               <ModelCell uses={row.model_uses} />
             </span>
             <span className="s-calls mono-dim right">{row.calls.toLocaleString("en-US")}</span>
             <span className="s-split" aria-hidden="true">
-              <SplitBar groups={row.groups} total={row.total} minShare={0.015} />
+              {!row.mca?.excluded && <SplitBar groups={row.groups} total={row.total} minShare={0.015} />}
             </span>
-            <span className="s-cost mono-strong right">{dollars(row.total)}</span>
-            <span className="s-arrow" aria-hidden="true">→</span>
+            <span className="s-cost mono-strong right">{!row.calls || row.mca?.excluded ? "—" : dollars(row.total)}</span>
+            <span className="s-arrow" aria-hidden="true">{!row.mca?.excluded && "→"}</span>
           </button>
         )}
       </div>

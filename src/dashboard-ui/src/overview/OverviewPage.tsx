@@ -47,23 +47,27 @@ export function OverviewPage({ data }: { data: OverviewPayload }) {
         onSelectHarness={selectHarness}
       />
 
-      <section id="breakdown" className="section" aria-labelledby="breakdown-title">
-        <div className="sec-head">
-          <h2 id="breakdown-title" className="sec-title">Where the cost goes</h2>
-        </div>
-        <CostBreakdown
-          parts={sum.parts}
-          reasoning={sum.reasoning}
-          total={sum.total}
-          neverCalledCost={sum.never_called_cost}
-          activeGroup={activeGroup}
-          onHoverGroup={setActiveGroup}
-        />
-      </section>
+      {sum.sessions > 0 && (
+        <section id="breakdown" className="section" aria-labelledby="breakdown-title">
+          <div className="sec-head">
+            <h2 id="breakdown-title" className="sec-title">Where the cost goes</h2>
+          </div>
+          <CostBreakdown
+            parts={sum.parts}
+            reasoning={sum.reasoning}
+            total={sum.total}
+            neverCalledCost={sum.never_called_cost}
+            activeGroup={activeGroup}
+            onHoverGroup={setActiveGroup}
+          />
+        </section>
+      )}
 
       <TimelineSection days={sum.days} />
 
       <SessionsSection
+        key={active.key}
+        extra={sum.mca_extra}
         rows={sum.sessions_list}
         reports={data.reports}
         showHarnessCol={active.key === "all" && harnesses.length > 1}

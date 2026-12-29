@@ -8,6 +8,7 @@ from pathlib import Path
 from ...formatting import dollars, listing
 from ...session import Call, CompactionEvent, Item, Session, ToolCall
 from .. import Interned
+from .discovery import fork_boundary
 from .messages import Slot, context_items, message_slot, parse_usage, response_items, stored_message_len
 from .pricing import INR_PER_USD, resolve_price
 
@@ -84,7 +85,15 @@ def load_agent(path: Path, rows: list[dict], header: dict, agent_id: str, role: 
         prev_items = cur_items
         return keep, new
 
+    boundary = fork_boundary(header)
+    # Replay inherited messages and compactions into the context, but discard their accounting.
+    history = Session("MCA", str(path), agent_id, [], {}, []) if boundary else None
+    history_notes = Notes()
+    destination, current_notes = session, notes
     for r in rows:
+        inherited = history is not None and r.get("seq", boundary + 1) <= boundary
+        session = history if inherited else destination
+        notes = history_notes if inherited else current_notes
         kind = r.get("type")
         ts = str(r.get("t") or "")
 
@@ -124,7 +133,8 @@ def load_agent(path: Path, rows: list[dict], header: dict, agent_id: str, role: 
             notice = r.get("notice")
             if isinstance(notice, str) and notice:
                 cur_items.append(Item("instructions", len(notice), name="runtime notice"))
-            keep, new = diff_items(cur_items)
+            # First new call must carry all inherited context into the token splitter.
+            keep, new = (0, []) if inherited else diff_items(cur_items)
 
             req_provider = str(r.get("provider") or default_provider)
             req_model = str(r.get("model") or default_model)
@@ -147,7 +157,7 @@ def load_agent(path: Path, rows: list[dict], header: dict, agent_id: str, role: 
             resp_items = response_items(msg, usage, agent_id, open_tools, session if joined else None)
             call.response = resp_items
             session.calls.append(call)
-            if usage.input:
+            if usage.input and not inherited:
                 agent_input_calls += 1
 
             if joined:
@@ -176,6 +186,8 @@ def load_agent(path: Path, rows: list[dict], header: dict, agent_id: str, role: 
                 else:
                     notes.title_usd += float(tcost)
 
+    if history:
+        destination.copied += sum(bool(c.usage.input or c.usage.output) for c in history.calls)
     return tools_logged
 
 

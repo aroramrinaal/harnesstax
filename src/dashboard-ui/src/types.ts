@@ -74,6 +74,16 @@ export interface SubagentSummary {
 }
 
 export interface SessionListRow {
+  mca?: {
+    category: string;
+    forked_from?: string;
+    parent_session?: string;
+    status?: string;
+    attempts?: number;
+    excluded?: string;
+    finish?: string;
+    nested?: boolean;
+  };
   project_unavailable?: boolean;
   harness: string;
   session: string;
@@ -106,6 +116,7 @@ export interface HarnessSum {
   no_price: string[];
   subagents: SubagentSummary;
   sessions_list: SessionListRow[];
+  mca_extra?: SessionListRow[];
 }
 
 export interface FirstRequest {

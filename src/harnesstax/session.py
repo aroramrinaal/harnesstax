@@ -170,6 +170,7 @@ class Session:
     cwd: str = ""  # the folder the session ran in
     tool_defs_logged: bool = False  # True when the log records each tool definition
     notes: list[str] = field(default_factory=list)  # what the log does not record
+    mca: dict = field(default_factory=dict)  # session origin and diagnostics for the MCA inventory
 
 
 class Context:

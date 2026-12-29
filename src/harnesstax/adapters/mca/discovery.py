@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 from .. import read_jsonl
@@ -54,18 +55,73 @@ def is_mca_header(row: dict) -> bool:
     return "mca" in row or (isinstance(row.get("id"), str) and row["id"].startswith("ses_"))
 
 
-def is_subagent_header(header: dict) -> bool:
-    """Whether a session header marks an inline MCA subagent (matches MCA's `catalog.ts`)."""
+CATEGORIES = ("main", "fork", "subagent", "worker", "experiment", "other")
+CREW_TITLE = re.compile(
+    r"mca-crew(?: (?:scout|review|implement) [0-9]{8}-[0-9]{6}-[0-9a-f]{4}"
+    r"|(?: [^ ]+)? · (?:scout|review|implement)(?: .+)? · [0-9a-f]{4})"
+)
+
+
+def fork_boundary(header: dict) -> int:
+    parent = header.get("parent")
+    if isinstance(parent, dict) and parent.get("id") and type(parent.get("seq")) is int:
+        return max(0, parent["seq"])
+    return 0
+
+
+def category(header: dict, title: str = "") -> str:
+    """Honor MCA's stored category, then apply its pre-category launch rules."""
+    if header.get("category") in CATEGORIES:
+        return header["category"]
     launch = header.get("launch")
-    if not isinstance(launch, dict):
-        return False
+    launch = launch if isinstance(launch, dict) else {}
     tags = launch.get("tags")
-    return isinstance(tags, dict) and tags.get("host") == "mca" and tags.get("launcher") == "subagent"
+    tags = tags if isinstance(tags, dict) else {}
+
+    def label(key):
+        value = tags.get(key)
+        return value.strip() if isinstance(value, str) else ""
+
+    if label("host") == "mca" and label("launcher") == "subagent":
+        return "subagent"
+    if label("launcher") == "mca-crew":
+        return "worker"
+    if label("experiment"):
+        return "experiment"
+    if CREW_TITLE.fullmatch(title) or "/.mca-crew/worktrees/" in (header.get("cwd") or ""):
+        return "worker"
+    if (header.get("parent") or {}).get("id"):
+        return "fork"
+    if launch.get("preset") or launch.get("parentSessionId") or any(label(k) for k in ("host", "launcher", "host_session")):
+        return "other"
+    return "main"
+
+
+def is_subagent_header(header: dict) -> bool:
+    return category(header) == "subagent"
+
+
+def own_rows(rows: list[dict], header: dict):
+    """A fork copies the source's line numbers, even when a partial fork leaves gaps."""
+    boundary = fork_boundary(header)
+    for row in rows:
+        if not boundary or row.get("seq", boundary + 1) > boundary:
+            yield row
 
 
 def is_subagent(path: Path) -> bool:
     """Whether `path` is an inline MCA subagent transcript (rolled up into its parent, never top-level)."""
     return is_subagent_header(read_header(path))
+
+
+def rolled_up(path: Path, header: dict | None = None) -> bool:
+    """A child with a missing declared parent must remain discoverable on its own."""
+    header = header or read_header(path)
+    if not is_subagent_header(header):
+        return False
+    launch = header.get("launch") or {}
+    parent = launch.get("parentSessionId") or (launch.get("tags") or {}).get("host_session")
+    return not parent or (path.parent / f"{parent}.jsonl").is_file()
 
 
 def sessions() -> list[Path]:
@@ -78,7 +134,7 @@ def sessions() -> list[Path]:
         if ".trash" in f.parts or f.name == "index.jsonl":
             continue
         header = read_header(f)
-        if not is_mca_header(header) or is_subagent_header(header):
+        if not is_mca_header(header) or rolled_up(f, header):
             continue
         found.append(f)
     return found
@@ -133,7 +189,7 @@ def discover_subagents(path: Path, rows: list[dict], header: dict) -> list[tuple
         else:
             found[child_id] = (role, desc, path.parent / f"{child_id}.jsonl")
 
-    for r in rows:
+    for r in own_rows(rows, header):
         kind = r.get("type")
         if kind == "request":
             msg = r.get("message") or {}

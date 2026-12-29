@@ -14,6 +14,14 @@ interface HeroOverviewProps {
 
 export function HeroOverview({ active, harnesses, activeGroup, onHoverGroup, onSelectHarness }: HeroOverviewProps) {
   const sum = active.sum;
+  if (!sum.sessions && sum.mca_extra?.length) {
+    return (
+      <section id="overview" aria-labelledby="hero-total">
+        <h2 id="hero-total" className="sec-title">Cost unknown</h2>
+        <p>No MCA session has enough usage and pricing data for a cost total.</p>
+      </section>
+    );
+  }
   return (
     <section id="overview" aria-labelledby="hero-total">
       <div className="hero-bento">
@@ -25,7 +33,7 @@ export function HeroOverview({ active, harnesses, activeGroup, onHoverGroup, onS
             <div className="hero-meta">
               <span className="hero-stat">
                 <strong>{sum.sessions.toLocaleString("en-US")}</strong>
-                <span>{sum.sessions === 1 ? "session" : "sessions"}</span>
+                <span>{sum.sessions === 1 ? "session" : "sessions"}{sum.mca_extra?.length ? " in cost totals" : ""}</span>
               </span>
               <span className="hero-stat">
                 <strong>{sum.calls.toLocaleString("en-US")}</strong>

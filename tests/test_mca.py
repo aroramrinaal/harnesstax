@@ -577,3 +577,78 @@ def test_the_provider_of_each_model_reaches_the_dashboard(tmp_path):
         {"model": "accounts/fireworks/models/m", "provider": "fireworks", "calls": 1, "roles": {"auxiliary": 1},
          "subagents": {}},
     ]
+
+
+@pytest.mark.parametrize("extra,title,expected", [
+    ({}, "", "main"),
+    ({"parent": {"id": "ses_source", "seq": 3}}, "", "fork"),
+    ({"launch": {"tags": {"host": "mca", "launcher": "subagent"}}}, "", "subagent"),
+    ({"launch": {"tags": {"launcher": "mca-crew"}}}, "", "worker"),
+    ({}, "mca-crew implement 20261112-123456-a1b2", "worker"),
+    ({}, "mca-crew codex · review checks · ab12", "worker"),
+    ({"cwd": "/tmp/.mca-crew/worktrees/x"}, "", "worker"),
+    ({"launch": {"tags": {"experiment": "one"}}}, "", "experiment"),
+    ({"launch": {"tags": {"host": "unknown"}}}, "", "other"),
+    ({"category": "main", "launch": {"tags": {"launcher": "mca-crew"}}}, "", "main"),
+])
+def test_mca_categories(extra, title, expected):
+    assert mca.category(_header("ses_example", extra=extra), title) == expected
+
+
+def test_fork_keeps_context_without_rebilling_history_or_children(tmp_path):
+    source, child, fork = "ses_original", "ses_native", "ses_branch"
+    usage = {"promptTokens": 1000, "completionTokens": 100}
+    reply = {"role": "assistant", "content": "hello"}
+    history = [
+        {"seq": 2, "type": "message", "message": {"role": "user", "content": "hi"}},
+        _req(3, 1, 1, usage, reply),
+        {"seq": 4, "type": "subagent", "session": child, "event": "start", "agent": "explore"},
+    ]
+    write(tmp_path / f"{source}.jsonl", [_header(source), *history])
+    write(tmp_path / f"{child}.jsonl", [
+        _header(child, extra={"category": "subagent", "launch": {"parentSessionId": source}}),
+        _req(2, 1, 0, usage, reply),
+    ])
+    path = tmp_path / f"{fork}.jsonl"
+    write(path, [_header(fork, extra={"category": "worker", "parent": {"id": source, "seq": 4}}),
+                 *history, _req(7, 2, 2, usage, reply)])
+    session = mca.load(path)
+    assert session.copied == 1 and len(session.calls) == 1
+    assert len(session.calls[0].new) >= 2
+    assert session.mca["category"] == "worker" and session.mca["forked_from"] == source
+    assert session.mca["attempts"] == 1
+    rs = [logs.report(tmp_path / f"{sid}.jsonl", "mca") for sid in (source, fork)]
+    sums = overview.summarize(rs)["all"]
+    assert sums["sessions"] == 2 and sums["calls"] == 3
+    assert sums["total"] == pytest.approx(3 * rs[1]["total"])
+    nested, = sums["mca_extra"]
+    assert nested["session"] == child and nested["mca"]["parent_session"] == source
+
+
+def test_only_missing_usage_still_has_dashboard_and_model_hint(tmp_path):
+    sid = "ses_missing"
+    write(tmp_path / f"{sid}.jsonl", [_header(sid),
+          _req(2, 1, 0, {}, {}, partial=True, model="unknown-model"),
+          {"seq": 3, "type": "task_end", "reason": "provider_error"}])
+    sums, notes, path = cli.everything([tmp_path], tmp_path / "overview.html")
+    assert path and path.is_file()
+    assert sums["all"]["sessions"] == sums["unpriced"] == 0
+    row, = sums["harnesses"]["MCA"]["mca_extra"]
+    assert row["model_uses"][0]["model"] == "unknown-model"
+    assert row["mca"]["attempts"] == 1 and row["mca"]["status"] == "provider_error"
+    assert row["mca"]["excluded"] == "no usage"
+    assert any("without recorded usage" in note for note in notes)
+
+
+def test_mca_child_with_missing_parent_remains_visible(tmp_path, monkeypatch):
+    monkeypatch.setenv("MCA_DATA_DIR", str(tmp_path))
+    folder = tmp_path / "sessions" / "project"
+    child, parent = "ses_lonechild", "ses_gone"
+    path = folder / f"{child}.jsonl"
+    write(path, [_header(child, extra={"category": "subagent", "launch": {"parentSessionId": parent}}),
+                 _req(2, 1, 0, {"promptTokens": 120}, {})])
+    assert mca.sessions() == [path]
+    assert logs.everywhere([tmp_path]) == [("mca", path)]
+    write(folder / f"{parent}.jsonl", [_header(parent)])
+    assert mca.sessions() == [folder / f"{parent}.jsonl"]
+    assert len(mca.load(mca.sessions()[0]).calls) == 1

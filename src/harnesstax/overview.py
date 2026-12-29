@@ -27,7 +27,7 @@ from .formatting import (COST, END, PALETTES, SHARE, SQUADS, dollars, foreground
 from .report import calls
 from .session import GROUP_LABELS, LABELS, PARTS, group
 
-CACHE_VERSION = 15  # 15: mask and summary counts for each subagent run
+CACHE_VERSION = 18  # MCA categories, local fork calls and missing usage
 HARNESS_ORDER = ("Claude Code", "Codex", "Pi", "MCA", "Antigravity")
 WORKERS = 8  # at most this many processes read logs at once
 # The table of harnesses: the width of the harness's name (with its indent), then each column's name and width. The
@@ -45,7 +45,7 @@ PARTS_SHOWN = PARTS + ("output",)  # the parts "Where the cost goes" shows (form
 
 
 def collect(found: list[tuple[str, Path]], progress=None) -> tuple[list[dict], list[Path]]:
-    """The report of each session log that holds model calls, and the logs that could not be read. A report comes
+    """Collect reports, including MCA transcripts without usage, and unreadable paths. A report comes
     from the cache when its log has not changed since. `progress(n, total)` is told how many of the logs to read
     have been read."""
     folder = prices.home() / "cache"
@@ -90,12 +90,11 @@ def collect(found: list[tuple[str, Path]], progress=None) -> tuple[list[dict], l
 
 
 def _one_per_session(reports: list[dict]) -> list[dict]:
-    """The reports that hold model calls, one per session: the same session found twice (a copy of a config folder,
-    say) counts once, as the copy with the most calls."""
+    """Keep reports with calls and MCA inventory entries. For duplicates prefer the most calls."""
     unique: dict[tuple[str, str], dict] = {}
     for r in reports:
         key = (r["harness"], r["session"])
-        if calls(r) and (key not in unique or calls(r) > calls(unique[key])):
+        if (calls(r) or r.get("mca")) and (key not in unique or calls(r) > calls(unique[key])):
             unique[key] = r
     return list(unique.values())
 
@@ -168,19 +167,22 @@ def _read(file: Path) -> dict:
 
 
 def summarize(reports: list[dict]) -> dict:
-    """Sums over all sessions ("All") and over each harness's, in dollars. Sessions whose models have no price
-    are only counted."""
+    """Sum priced sessions. Keep MCA inventory separate from the dollar aggregates."""
+    missing = [r for r in reports if r.get("mca") and not calls(r)]
+    reports = [r for r in reports if not r.get("mca") or calls(r)]
     priced = sorted((r for r in reports if r["unit"] == "$"), key=lambda r: -r["total"])
-    harnesses = [h for h in HARNESS_ORDER if any(r["harness"] == h for r in priced)]
+    excluded = missing + [r for r in reports if r.get("mca") and r["unit"] != "$"]
+    harnesses = [h for h in HARNESS_ORDER if any(r["harness"] == h for r in priced + excluded)]
     return {
-        "all": _sum(priced),
-        "harnesses": {h: _sum([r for r in priced if r["harness"] == h]) for h in harnesses},
+        "all": _sum(priced, excluded),
+        "harnesses": {h: _sum([r for r in priced if r["harness"] == h],
+                              [r for r in excluded if r["harness"] == h]) for h in harnesses},
         "unpriced": len(reports) - len(priced),
         "unpriced_models": sorted({m for r in reports if r["unit"] != "$" for m in r["models"]}),
     }
 
 
-def _sum(rs: list[dict]) -> dict:
+def _sum(rs: list[dict], excluded=()) -> dict:
     """The sums over some sessions' reports: cost by part, group and day, tools, subagents, and a row per session
     for the dashboard."""
     total = sum(r["total"] for r in rs)
@@ -219,6 +221,9 @@ def _sum(rs: list[dict]) -> dict:
         "subagents": {**_sum_subagents([r["subagents"] for r in rs]),
                       "squads": [_squad(r) for r in rs if r["subagents"]["started"] > r["subagents"]["unpriced"]]},
         "sessions_list": [_row(r) for r in rs],
+        "mca_extra": [_excluded_row(r) for r in excluded] + [
+            _child_row(r, run) for r in [*rs, *excluded] if r.get("mca") for run in r["subagents"]["runs"]
+        ],
     }
 
 
@@ -273,11 +278,29 @@ def _merge(tables: list[dict]) -> dict:
 
 def _row(r: dict) -> dict:
     """What the dashboard lists about a session."""
+    meta = {k: v for k, v in r.get("mca", {}).items() if k != "children"}
+    uses = r["model_uses"]
+    if not uses and meta.get("model"):
+        uses = [dict(model=meta["model"], provider=meta["provider"] or "", calls=0, roles={}, subagents={})]
     return {"harness": r["harness"], "session": r["session"], "path": r["path"], "cwd": r["cwd"],
+            **({"mca": meta} if meta else {}),
             **({"project_unavailable": True} if r.get("project_unavailable") else {}),
-            "started": r["started"], "models": r["models"], "model_uses": r["model_uses"], "total": r["total"],
+            "started": r["started"], "models": r["models"], "model_uses": uses, "total": r["total"],
             "calls": calls(r),
             "groups": {g: _group(r, g) for g in GROUP_LABELS}}
+
+
+def _excluded_row(r: dict) -> dict:
+    reason = "unpriced" if calls(r) else "no usage"
+    return {**_row(r), "mca": {**r["mca"], "excluded": reason}}
+
+
+def _child_row(r: dict, run: dict) -> dict:
+    """A drill-down into a parent report. Never add this row to the cost totals."""
+    meta = {**r["mca"]["children"][run["id"]], "nested": True}
+    row = _row({**r, "mca": meta, "models": run["models"], "model_uses": run["model_uses"]})
+    return {**row, "session": run["id"], "started": meta["created"] or r["started"],
+            "calls": run["calls"], "total": run["cost"], "groups": run["groups"]}
 
 
 def _group(r: dict, name: str) -> float:
@@ -410,6 +433,10 @@ def notes(summary: dict, failed: list[Path]) -> list[str]:
     out, and those whose calls to them count as $0), one for logs that could not be read. The README says how to add
     prices; the dashboard holds the rest."""
     out = []
+    missing = sum(1 for row in summary["all"].get("mca_extra", [])
+                  if row["mca"].get("excluded") == "no usage")
+    if missing:
+        out.append(f"{plural(missing, 'MCA session')} without recorded usage excluded from cost totals.")
     left, partly = summary["unpriced"], summary["all"]["partly_priced"]
     if left or partly:
         models = set()  # the models with no price, of the sessions this line counts
@@ -447,7 +474,7 @@ def render(summary: dict, notes: list[str], dashboard: list[str] | None = None, 
     notes = [printable(note) for note in notes]  # they name models from the logs
     if not a["sessions"]:
         found = "no session with a price for its model" if summary["unpriced"] else "no session with model calls"
-        return "\n".join([f"HarnessTax: {found} found.", *notes])
+        return "\n".join([f"HarnessTax: {found} found.", *notes, *(dashboard or [])])
     # Each row is a line, as pieces of text and the role that colors them.
     count = plural(a["sessions"], "session")
     started = a["subagents"]["started"] - a["subagents"]["unpriced"]

@@ -444,7 +444,7 @@ def everything(folders: list[Path] | None = None, out: Path | None = None,
     reports, failed = overview.collect(everywhere(folders, harness), progress)
     sums = overview.summarize(reports)
     notes = overview.notes(sums, failed)
-    if not sums["all"]["sessions"]:
+    if not sums["all"]["sessions"] and not sums["all"].get("mca_extra"):
         return sums, notes, None
     return sums, notes, dashboard.write(sums, reports, out or serve.page(), notes, _where(folders, harness))
 

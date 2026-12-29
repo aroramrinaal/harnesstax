@@ -15,12 +15,15 @@ from pathlib import Path
 from ...session import Agent, Session
 from .. import Interned, read_jsonl
 from .discovery import (
+    category,
+    own_rows,
     data_dir,
     discover_subagents,
     find,
     is_mca_header,
     is_subagent,
     is_subagent_header,
+    rolled_up,
     sessions,
     sessions_dir,
     subagent_logs,
@@ -36,10 +39,31 @@ __all__ = [
     "is_subagent",
     "is_subagent_header",
     "load",
+    "rolled_up",
     "sessions",
     "sessions_dir",
     "subagent_logs",
 ]
+
+
+def _metadata(header: dict, rows: list[dict]) -> dict:
+    title = next((r.get("title") for r in reversed(rows) if r.get("type") == "title"), "")
+    local = list(own_rows(rows, header))
+    requests = [r for r in local if r.get("type") == "request"]
+    end = next((r for r in reversed(local) if r.get("type") == "task_end"), {})
+    last = requests[-1] if requests else {}
+    model = last.get("model") or header.get("model")
+    launch = header.get("launch") or {}
+    return {
+        "category": category(header, title if isinstance(title, str) else ""),
+        "finish": last.get("finishReason"),
+        "forked_from": (header.get("parent") or {}).get("id"),
+        "parent_session": launch.get("parentSessionId") or (launch.get("tags") or {}).get("host_session"),
+        "created": header.get("t") or "", "attempts": len(requests),
+        "model": model.get("id") if isinstance(model, dict) else model,
+        "provider": last.get("provider") or header.get("provider"),
+        "status": end.get("reason") or end.get("status") or ("unfinished" if requests else "no requests"),
+    }
 
 
 def load(path: str | Path) -> Session:
@@ -50,6 +74,7 @@ def load(path: str | Path) -> Session:
     session_id = header.get("id") or path.stem
     session = Session("MCA", str(path), str(session_id), [], {"main": Agent("main", "main")}, [])
     session.cwd = header.get("cwd") or ""
+    session.mca = _metadata(header, rows)
     prefixes = Interned()
     notes = Notes()
 
@@ -60,6 +85,9 @@ def load(path: str | Path) -> Session:
             continue
         child_rows = read_jsonl(child_path)
         child_header = next((r for r in child_rows if r.get("type") == "session"), {})
+        meta = _metadata(child_header, child_rows)
+        meta.update(category="subagent", parent_session=session.id)
+        session.mca.setdefault("children", {})[child_id] = meta
         if not role_name:
             tags = (child_header.get("launch") or {}).get("tags") or {}
             role_name = tags.get("role") or "subagent"

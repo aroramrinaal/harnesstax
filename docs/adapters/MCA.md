@@ -18,6 +18,23 @@ Removing a Git worktree leaves the transcript and blobs in MCA's data directory,
 outside the worktree. Regenerate the dashboard to refresh folder availability. Sessions from unavailable local
 folders keep their original paths, history and costs. The indicator only checks whether the folder is accessible.
 
+## Session counts
+
+Compare `mca sessions summary` with **All MCA transcripts** in `harnesstax all --harness mca`.
+Filter by main, fork, subagent, worker, experiment or other. The saved category wins. Older files use
+launch tags, crew titles and worktree paths, and parent links. **Any fork origin** also finds workers
+and experiments with a fork source. Requests through the source sequence number supply context only.
+
+The cost view rolls subagent calls into their parents. **Excluded** lists top-level sessions with
+no recorded usage or no applicable price, including the model hint and outcome when available.
+Their cost is unknown. Search by session ID to find children and forks of that session.
+
+Launch category, task outcome and cost coverage are independent. `other` means the launcher was
+unrecognized. A canceled task can have a partial first response, a completed tool call or several
+billable turns. A provider error can recur across prompts. HarnessTax counts recorded token usage
+even on interrupted tasks. Without usage, model prices alone cannot reconstruct the bill.
+The dashboard shows the last outcome and request count, excluding copied history.
+
 ## Replay real sessions
 
 With sibling checkouts, run these from the HarnessTax root. The [adapter test](../../tests/test_mca_reference.py)

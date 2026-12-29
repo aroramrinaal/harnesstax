@@ -193,7 +193,7 @@ def everywhere(folders: list[Path] | None = None, harness: str | None = None) ->
                 adapter = claude_code
             if ((adapter is claude_code and "subagents" in f.parts)
                     or (adapter is codex and (codex.is_subagent(f) or codex.first_part(f) != f))
-                    or (adapter is mca and mca.is_subagent(f))
+                    or (adapter is mca and mca.rolled_up(f))
                     or (adapter is antigravity and (not antigravity.is_transcript(f) or antigravity.is_subagent(f)))):
                 continue
             kind = name(adapter)
