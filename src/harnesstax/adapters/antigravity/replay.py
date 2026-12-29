@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ...session import Call, Context, Item, Session, ToolCall, Usage
+from ...session import Call, CompactionEvent, Context, Item, Session, ToolCall, Usage
 from .. import read_jsonl
 from .messages import content, size, system_items, tool_call, user_items
 from .pricing import price
@@ -21,6 +21,7 @@ def replay(path: Path, agent: str, own: str, snapshot: Snapshot, agents: set[str
     waiting: list[ToolCall] = []  # the last response's tool calls with no output yet
     started_at: dict[int, ToolCall] = {}  # tool calls by the step of their output, which names a background task
     model = ""
+    sent = 0  # the agent's own calls so far
 
     for row in read_jsonl(path):
         kind = row.get("type")
@@ -32,11 +33,14 @@ def replay(path: Path, agent: str, own: str, snapshot: Snapshot, agents: set[str
             response = _said(row, usage) + [c.request for c in waiting]
             keep, new = context.take()
             session.calls.append(_call(row, agent, model, usage, role, prefix, keep, new, response))
+            sent += bool(usage.input)
             items = response
         elif kind == "CHECKPOINT":  # a compaction: the request that wrote the summary, then the summary
-            session.calls.append(_call(row, agent, model, _usage(row, snapshot), "auxiliary", [],
-                                       len(context.items), [], []))
+            usage = _usage(row, snapshot)
+            session.calls.append(_call(row, agent, model, usage, "auxiliary", [], len(context.items), [], []))
             session.compactions += 1
+            session.compaction_events.append(CompactionEvent(agent, "summary", sent, used=usage.input,
+                                                             aux_calls=[len(session.calls) - 1]))
             context.cut(0)
             items = [Item("summary", size(row))]
         elif kind == "GENERIC":

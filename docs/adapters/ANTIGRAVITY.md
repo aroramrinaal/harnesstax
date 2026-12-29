@@ -30,6 +30,8 @@ They are listed at the top of `snapshot.py`. If an app update moves them, start 
   assume their order.
 - A background command's result arrives later as a system message. Its task number is the step of the call that ran it.
 - A subagent is a session of its own. We count it under its parent.
+- A compaction counts for the agent that compacted. A browser subagent's ("Browser Session Checkpoint") logs no tokens
+  and has no call in the database, so it adds no cost.
 - While the app is open, new rows sit in the `-wal` file, so we read a copy of both.
 - Cache writes are not logged, so they are priced as fresh input.
 
