@@ -10,7 +10,7 @@ Under `~/.gemini/antigravity/` (set `ANTIGRAVITY_DATA_DIR` to read another folde
 | File | Format | What we take from it |
 |---|---|---|
 | `brain/<id>/.system_generated/logs/transcript_full.jsonl` | JSON lines | model calls, tokens, tool calls and outputs |
-| `conversations/<id>.db` | SQLite, protobuf blobs | system prompt, tool definitions, reasoning tokens |
+| `conversations/<id>.db` | SQLite, protobuf blobs | system prompt, tool definitions, reasoning tokens, which call each tool output answers |
 | `conversation_summaries.db` | SQLite | workspace folder, and which session started a subagent |
 
 The transcript is the main source. Without the databases, the cost is still right, with less detail.
@@ -26,8 +26,12 @@ They are listed at the top of `snapshot.py`. If an app update moves them, start 
   are copies.
 - `input_tokens` leaves out cached tokens. `output_tokens` includes reasoning.
 - Only the latest call keeps its full prompt, so we assume the earlier calls sent the same one.
+- Tool calls made together can finish in another order. The database names the call behind each output; without it, we
+  assume their order.
 - A background command's result arrives later as a system message. Its task number is the step of the call that ran it.
 - A subagent is a session of its own. We count it under its parent.
+- A compaction counts for the agent that compacted. A browser subagent's ("Browser Session Checkpoint") logs no tokens
+  and has no call in the database, so it adds no cost.
 - While the app is open, new rows sit in the `-wal` file, so we read a copy of both.
 - Cache writes are not logged, so they are priced as fresh input.
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ...session import Call, Context, Item, Session, ToolCall, Usage
+from ...session import Call, CompactionEvent, Context, Item, Session, ToolCall, Usage
 from .. import read_jsonl
 from .messages import content, size, system_items, tool_call, user_items
 from .pricing import price
@@ -18,9 +18,10 @@ def replay(path: Path, agent: str, own: str, snapshot: Snapshot, agents: set[str
     context = Context()
     prefix = snapshot.prefix or [Item("harness_prompt", None)]
     role = "main" if agent == "main" else "subagent"
-    waiting: list[ToolCall] = []  # the last response's tool calls with no output yet; outputs come in their order
+    waiting: list[ToolCall] = []  # the last response's tool calls with no output yet
     started_at: dict[int, ToolCall] = {}  # tool calls by the step of their output, which names a background task
     model = ""
+    sent = 0  # the agent's own calls so far
 
     for row in read_jsonl(path):
         kind = row.get("type")
@@ -32,15 +33,18 @@ def replay(path: Path, agent: str, own: str, snapshot: Snapshot, agents: set[str
             response = _said(row, usage) + [c.request for c in waiting]
             keep, new = context.take()
             session.calls.append(_call(row, agent, model, usage, role, prefix, keep, new, response))
+            sent += bool(usage.input)
             items = response
         elif kind == "CHECKPOINT":  # a compaction: the request that wrote the summary, then the summary
-            session.calls.append(_call(row, agent, model, _usage(row, snapshot), "auxiliary", [],
-                                       len(context.items), [], []))
+            usage = _usage(row, snapshot)
+            session.calls.append(_call(row, agent, model, usage, "auxiliary", [], len(context.items), [], []))
             session.compactions += 1
+            session.compaction_events.append(CompactionEvent(agent, "summary", sent, used=usage.input,
+                                                             aux_calls=[len(session.calls) - 1]))
             context.cut(0)
             items = [Item("summary", size(row))]
         elif kind == "GENERIC":
-            call = waiting.pop(0) if waiting else None
+            call = _answered(waiting, snapshot.answers.get(row.get("step_index")))
             items = [Item("tool_output", size(row), call.name if call else "", call.label if call else "")]
             if call:
                 call.output = items[0]
@@ -53,6 +57,13 @@ def replay(path: Path, agent: str, own: str, snapshot: Snapshot, agents: set[str
             items = [Item("instructions", size(row), "errors")] if content(row) else []
         for item in items:
             context.append(item)
+
+
+def _answered(waiting: list[ToolCall], known: tuple[str, str] | None) -> ToolCall | None:
+    """Take the call that an output answers from those waiting: the one the database names, since calls made together
+    can finish in another order; else the first."""
+    at = next((i for i, c in enumerate(waiting) if (c.name, c.args) == known), 0)
+    return waiting.pop(at) if waiting else None
 
 
 def _call(row: dict, agent: str, model: str, usage: Usage, role: str, prefix: list[Item], keep: int,
