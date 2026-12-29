@@ -1,5 +1,5 @@
-"""The coin `harnesstax all` shows on a terminal while it finds and reads the logs: its art, its colors, and how it is
-drawn and erased."""
+"""The coin `harnesstax all` shows on a terminal while it finds and reads the logs, and then beside the overview's first
+lines: its art, its colors, and how it is drawn and erased."""
 
 from __future__ import annotations
 
@@ -27,19 +27,14 @@ def working(theme: str | None) -> Iterator[Callable[[int, int], None] | None]:
     if not width:
         yield None
         return
-    styles = terminal_styles(PALETTES[theme], False) if theme else {}
-    bold, gray = styles.get("title", ("", "")), styles.get("muted", ("", ""))
-
-    def drawn(line: str) -> str:
-        """A line of the coin: a gray rim (silver, and calm) around a bold $."""
-        rim = re.sub(r"[^ $]+", lambda run: f"{gray[0]}{run[0]}{gray[1]}", line)  # each run of blocks, gray
-        return rim.replace("$", f"{bold[0]}${bold[1]}")
+    bold, gray, drawn = _inks(theme)
 
     coin = width > len(COIN[1]) + 2 + len(WORKING)
-    if coin:  # its last line is the line of progress; the cursor stays on it
+    if coin:  # a clear line above it, off the command just typed, and one below, off the window's edge; the cursor then
+        # goes back up to the coin's last line, which is the line of progress
         name = "HarnessTax"
-        sys.stderr.write(f"{drawn(COIN[0])}\n{drawn(COIN[1])}  {bold[0]}{name}{bold[1]}{WORKING[len(name):]}\n"
-                         f"{drawn(COIN[2])}")
+        sys.stderr.write(f"\n{drawn(COIN[0])}\n{drawn(COIN[1])}  {bold[0]}{name}{bold[1]}{WORKING[len(name):]}\n"
+                         f"{drawn(COIN[2])}\n\x1b[A")
         sys.stderr.flush()
 
     def show(n: int, total: int) -> None:
@@ -51,10 +46,37 @@ def working(theme: str | None) -> Iterator[Callable[[int, int], None] | None]:
 
     try:
         yield show
-    finally:  # the line of progress, then each line of the coin above it (erasing the screen to its end instead
+    finally:  # the line of progress, then the coin above it and its clear line (erasing the screen to its end instead
         # would, in tmux, keep the coin in the scrollback)
-        sys.stderr.write("\r\x1b[2K" + "\x1b[A\x1b[2K" * (len(COIN) - 1 if coin else 0))
+        sys.stderr.write("\r\x1b[2K" + "\x1b[A\x1b[2K" * (len(COIN) if coin else 0))
         sys.stderr.flush()
+
+
+def beside(text: str, theme: str | None, width: int) -> str:
+    """The overview with the coin left of its first lines, where the coin of `working` was, so that it stays on the
+    screen: a clear line, then the lines above the overview's first blank one beside the coin's last ones. `width` is
+    the terminal's, 0 for none. The text as it is without a terminal, or where the coin has no room."""
+    head, blank, rest = text.partition("\n\n")
+    lines = head.split("\n")
+    longest = max(len(re.sub(r"\x1b\[[0-9;]*m", "", line)) for line in lines)
+    if not blank or len(lines) > len(COIN) or len(COIN[1]) + 2 + longest > width:
+        return text
+    drawn = _inks(theme)[2]
+    lines = [""] * (len(COIN) - len(lines)) + lines
+    return "\n" + "\n".join(f"{drawn(rim)}  {line}".rstrip() for rim, line in zip(COIN, lines)) + blank + rest
+
+
+def _inks(theme: str | None) -> tuple[tuple[str, str], tuple[str, str], Callable[[str], str]]:
+    """What starts and ends bold and gray in a theme, and the function that colors a line of the coin with them."""
+    styles = terminal_styles(PALETTES[theme], False) if theme else {}
+    bold, gray = styles.get("title", ("", "")), styles.get("muted", ("", ""))
+
+    def drawn(line: str) -> str:
+        """A line of the coin: a gray rim (silver, and calm) around a bold $."""
+        rim = re.sub(r"[^ $]+", lambda run: f"{gray[0]}{run[0]}{gray[1]}", line)  # each run of blocks, gray
+        return rim.replace("$", f"{bold[0]}${bold[1]}")
+
+    return bold, gray, drawn
 
 
 def live(stream) -> int:

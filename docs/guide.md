@@ -48,7 +48,7 @@ page, and a menu on each section picks all your agents or one of them:
 - each tool, with what its definition, calls and outputs cost, and the tools no session ever called
 - the main agent and the subagents, by type
 
-The first run reads every log and can take a minute, with a small coin to show it is working; later runs read only
+The first run reads every log and can take a minute, with a small coin to show it is working, which then stays beside the total; later runs read only
 the logs that changed. To read logs kept elsewhere instead, pass their folders: `harnesstax all path/to/logs`.
 
 ### The link

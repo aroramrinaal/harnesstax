@@ -672,12 +672,12 @@ def test_a_report_that_cannot_be_saved_leaves_nothing_behind(tmp_path, monkeypat
     assert list(tmp_path.iterdir()) == []
 
 
-# While `all` reads the logs: a coin at once on a terminal, then nothing left of it.
+# While `all` reads the logs: a coin at once on a terminal, then the same coin beside the overview.
 
-ERASE = "\r\x1b[2K" + "\x1b[A\x1b[2K" * 2  # the line of progress, then the two lines of the coin above it
+ERASE = "\r\x1b[2K" + "\x1b[A\x1b[2K" * 3  # the line of progress, the two lines of the coin above it, and the clear line
 
 
-def test_all_shows_a_coin_at_once_on_a_terminal_and_leaves_a_clean_screen(computer, capsys, monkeypatch):
+def test_all_shows_a_coin_at_once_on_a_terminal_and_keeps_it_beside_the_overview(computer, capsys, monkeypatch):
     monkeypatch.setattr(coin, "live", lambda stream: 80)  # stderr is a terminal 80 columns wide
     monkeypatch.setenv("NO_COLOR", "1")
     before = []
@@ -685,9 +685,20 @@ def test_all_shows_a_coin_at_once_on_a_terminal_and_leaves_a_clean_screen(comput
     monkeypatch.setattr(cli, "everything", lambda *a: before.append(capsys.readouterr().err) or read(*a))
     assert cli.main(["all", _logs(computer), "--no-link"]) == 0
     out, err = capsys.readouterr()
-    assert before == [" ▄▀▀▀▄\n █ $ █  HarnessTax accountant is working…\n ▀▄▄▄▀"]  # before any log is read
+    assert before == ["\n ▄▀▀▀▄\n █ $ █  HarnessTax accountant is working…\n ▀▄▄▄▀\n\x1b[A"]  # before any log is read
     assert err == "\r ▀▄▄▄▀  reading 1 of 1 session log…\x1b[K" + ERASE
-    assert out.startswith("HarnessTax · 1 session · ")
+    top, middle, bottom = out.split("\n")[1:4]  # under a clear line, where the coin was
+    assert out[0] == "\n" and top == " ▄▀▀▀▄"
+    assert middle.startswith(" █ $ █  HarnessTax · 1 session · ")
+    assert " ▀▄▄▄▀  <$0.01 at API prices · 1 model call" == bottom and out.split("\n")[4] == ""
+
+
+def test_the_overview_has_no_coin_without_a_terminal_or_the_room_for_one():
+    text = "HarnessTax · 1 session\n$1.00 at API prices\n\nmore"
+    assert coin.beside(text, None, 0) == coin.beside(text, None, 29) == text
+    assert coin.beside(text, None, 30) == ("\n ▄▀▀▀▄\n █ $ █  HarnessTax · 1 session\n"
+                                           " ▀▄▄▄▀  $1.00 at API prices\n\nmore")
+    assert coin.beside("HarnessTax: no session found.", None, 80) == "HarnessTax: no session found."
 
 
 def test_the_coin_is_silver_and_never_gold(computer, capsys, monkeypatch):
@@ -698,7 +709,7 @@ def test_the_coin_is_silver_and_never_gold(computer, capsys, monkeypatch):
     assert cli.main(["all", _logs(computer), "--no-link"]) == 0
     err = capsys.readouterr().err
     gray = foreground(PALETTES["dark"]["muted"])
-    assert err.startswith(f" {gray}▄▀▀▀▄{END}\n {gray}█{END} {BOLD}${END} {gray}█{END}  {BOLD}HarnessTax{END} "
+    assert err.startswith(f"\n {gray}▄▀▀▀▄{END}\n {gray}█{END} {BOLD}${END} {gray}█{END}  {BOLD}HarnessTax{END} "
                           f"accountant is working…\n {gray}▀▄▄▄▀{END}")
     assert f"\r {gray}▀▄▄▄▀{END}  {gray}reading 1 of 1 session log…{END}\x1b[K" in err
     assert not any(foreground(color) in err for role, color in PALETTES["dark"].items() if color and role != "muted")

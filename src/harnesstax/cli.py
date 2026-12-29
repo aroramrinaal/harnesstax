@@ -370,7 +370,9 @@ def _all(argv: list[str]) -> int:
     # Squads are for a terminal wide enough: Pi's panel, which reads a pipe, wraps rows when it is narrow.
     columns = shutil.get_terminal_size().columns
     squads = columns if sys.stdout.isatty() and columns >= WIDTH else 0
-    print(overview.render(sums, notes, lines, theme=_printed_theme(), squads=squads), flush=True)
+    printed = _printed_theme()
+    text = overview.render(sums, notes, lines, theme=printed, squads=squads)
+    print(coin.beside(text, printed, coin.live(sys.stdout)), flush=True)  # on a terminal, the coin stays
     if args.open and not _open(url or path.resolve().as_uri()):
         where = "the link above in your own browser" if url else "the file above in a browser"
         print(f"No browser could start on this host. Open {where}.", flush=True)
