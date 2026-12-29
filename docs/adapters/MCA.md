@@ -31,17 +31,22 @@ contains a `*Head.jsonl` and any child transcripts. Calls include child and summ
 | `one-child` | 14 | 0 | 0 | 1 | Legacy links via tool result and child header. The head makes 2 calls and the child makes 12. |
 | `two-children` | 58 | 0 | 0 | 2 | Explicit start and end events. Count the head’s 9 calls and the children’s 23 and 26 calls once each. |
 | `child-compaction` | 23 | 3 | 0 | 1 | Only the explorer compacted. It cleared five outputs after each of its calls 10, 15 and 19. The parent made two calls. |
+| `child-two-stage` | 18 | 2 | 1 | 1 | The child masks after calls 6 and 9, summarizes after call 12, then makes three more calls. The parent never compacts. |
 
 ```bash
 ref=../minimal-coding-agent/test/fixtures/reference
 MCA_REFERENCE_DIR="$ref" uv run --extra dev python -m pytest -q tests/test_mca_reference.py
-uv run harnesstax report "$ref"/sessions/child-compaction/*Head.jsonl --harness mca --json
+uv run harnesstax report "$ref"/sessions/child-two-stage/*Head.jsonl --harness mca --json
 MCA_DATA_DIR="$ref" uv run harnesstax all --harness mca --out /tmp/mca-reference.html --no-link
 ```
 
-The dashboard should show 5 sessions, 4 subagents and 449 calls. For a single-session page,
+The dashboard should show 6 sessions, 5 subagents and 467 calls. For a single-session page,
 replace `--json` with `--out /tmp/mca-session.html --no-link`. See `$ref/README.md` for the
 scenario names and how to run the same checkout through MCA's `/ht` in the TUI lab.
+
+For `child-two-stage`, the child’s 15 ordinary calls cost $0.007884505332. Its summary
+(`roles.auxiliary`) adds $0.000796496976, already included in MCA’s subagent end event.
+The parent's two calls bring the session to $0.009010005048.
 
 ## Compaction accounting
 
