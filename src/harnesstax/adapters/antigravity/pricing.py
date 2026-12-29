@@ -10,7 +10,7 @@ from pathlib import Path
 from ... import prices
 from ...session import Price
 
-EFFORT = re.compile(r"(-tiered)?-(minimal|low|medium|high)$")  # Antigravity adds the reasoning level to the model
+EFFORT = re.compile(r"(-tiered)?-(minimal|low|medium|high|xhigh)$")  # Antigravity adds the reasoning level to the model
 
 
 @cache

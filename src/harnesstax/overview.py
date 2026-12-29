@@ -27,7 +27,7 @@ from .formatting import (COST, END, PALETTES, SHARE, SQUADS, dollars, foreground
 from .report import calls
 from .session import GROUP_LABELS, LABELS, PARTS, group
 
-CACHE_VERSION = 18  # MCA categories, local fork calls and missing usage
+CACHE_VERSION = 19  # Antigravity: xhigh prices, outputs matched to their calls
 HARNESS_ORDER = ("Claude Code", "Codex", "Pi", "MCA", "Antigravity")
 WORKERS = 8  # at most this many processes read logs at once
 # The table of harnesses: the width of the harness's name (with its indent), then each column's name and width. The

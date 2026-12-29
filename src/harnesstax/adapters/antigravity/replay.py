@@ -18,7 +18,7 @@ def replay(path: Path, agent: str, own: str, snapshot: Snapshot, agents: set[str
     context = Context()
     prefix = snapshot.prefix or [Item("harness_prompt", None)]
     role = "main" if agent == "main" else "subagent"
-    waiting: list[ToolCall] = []  # the last response's tool calls with no output yet; outputs come in their order
+    waiting: list[ToolCall] = []  # the last response's tool calls with no output yet
     started_at: dict[int, ToolCall] = {}  # tool calls by the step of their output, which names a background task
     model = ""
 
@@ -40,7 +40,7 @@ def replay(path: Path, agent: str, own: str, snapshot: Snapshot, agents: set[str
             context.cut(0)
             items = [Item("summary", size(row))]
         elif kind == "GENERIC":
-            call = waiting.pop(0) if waiting else None
+            call = _answered(waiting, snapshot.answers.get(row.get("step_index")))
             items = [Item("tool_output", size(row), call.name if call else "", call.label if call else "")]
             if call:
                 call.output = items[0]
@@ -53,6 +53,13 @@ def replay(path: Path, agent: str, own: str, snapshot: Snapshot, agents: set[str
             items = [Item("instructions", size(row), "errors")] if content(row) else []
         for item in items:
             context.append(item)
+
+
+def _answered(waiting: list[ToolCall], known: tuple[str, str] | None) -> ToolCall | None:
+    """Take the call that an output answers from those waiting: the one the database names, since calls made together
+    can finish in another order; else the first."""
+    at = next((i for i, c in enumerate(waiting) if (c.name, c.args) == known), 0)
+    return waiting.pop(at) if waiting else None
 
 
 def _call(row: dict, agent: str, model: str, usage: Usage, role: str, prefix: list[Item], keep: int,
