@@ -57,7 +57,13 @@ uv run harnesstax report "$ref"/sessions/child-two-stage/*Head.jsonl --harness m
 MCA_DATA_DIR="$ref" uv run harnesstax all --harness mca --out /tmp/mca-reference.html --no-link
 ```
 
-The dashboard should show 6 sessions, 5 subagents and 467 calls. For a single-session page,
+The full dashboard should show 23 MCA transcripts, with 11 sessions in cost totals, 5 nested
+subagents and 7 excluded sessions. Expect 473 calls. The `fork-source` → `fork-model` → `fork-again`
+chain contributes three calls. The new `experiment` and `unknown-launch` scenarios cover the
+remaining launch types. The seven no-usage recordings cover partial responses, cancellation
+after a tool call and rejected requests, including eight attempts in one session.
+
+For a single-session page,
 replace `--json` with `--out /tmp/mca-session.html --no-link`. See `$ref/README.md` for the
 scenario names and how to run the same checkout through MCA's `/ht` in the TUI lab.
 
