@@ -279,7 +279,8 @@ def _check_log(path: Path, harness: str | None) -> None:
     log its harness has not written to yet."""
     by = written_by(path)
     if by is None and path.stat().st_size:
-        raise Problem(f"{path} is not a session log of Claude Code, Codex or Pi.")
+        names = list(TITLES.values())
+        raise Problem(f"{path} is not a session log of {', '.join(names[:-1])} or {names[-1]}.")
     if harness and by and by != harness:
         raise Problem(f"{path} is a {TITLES[by]} log, not a {TITLES[harness]} one.")
 

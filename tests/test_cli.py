@@ -326,7 +326,8 @@ def test_a_folder_or_a_file_that_is_no_session_log_says_so(computer, capsys):
     notes = computer / "notes.md"
     notes.write_text("# Notes\n")
     assert cli.main([str(notes)]) == 1
-    assert capsys.readouterr().err == f"harnesstax: {notes} is not a session log of Claude Code, Codex or Pi.\n"
+    assert capsys.readouterr().err == (f"harnesstax: {notes} is not a session log of "
+                                       "Claude Code, Codex, Pi, MCA or Antigravity.\n")
     log = _cc_log(computer / "s.jsonl")
     assert cli.main([str(log), "--harness", "codex"]) == 1
     assert capsys.readouterr().err == f"harnesstax: {log} is a Claude Code log, not a Codex one.\n"
