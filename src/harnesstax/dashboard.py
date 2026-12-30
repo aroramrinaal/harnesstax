@@ -14,7 +14,7 @@ from datetime import datetime
 from functools import cache
 from pathlib import Path
 
-from . import prices
+from . import favicon, prices
 from .adapters.mca.discovery import project_unavailable
 
 _ASSETS_DIR = Path(__file__).with_name("dashboard_assets")
@@ -52,6 +52,7 @@ def _render_html(payload: dict, title: str = "HarnessTax") -> str:
         '<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f"<title>{title}</title>\n"
+        f"{favicon.link()}\n"
         f"<style>\n{css}\n</style>\n"
         "</head>\n"
         "<body>\n"

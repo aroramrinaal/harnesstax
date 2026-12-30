@@ -10,7 +10,7 @@ import sys
 
 from test_overview import sessions
 
-from harnesstax import dashboard, logs, overview
+from harnesstax import dashboard, favicon, logs, overview
 
 
 def _built(tmp_path, notes=()):
@@ -32,6 +32,9 @@ def test_single_file_html_embeds_bundle_palette_and_paper_credits(tmp_path):
     assert '<div id="root"></div>' in html_page
     # Zero external CDN links in the offline dashboard
     assert "cdn." not in html_page and "<script src=" not in html_page and '<link rel="stylesheet"' not in html_page
+    # The coin is the page's icon, inside the page itself
+    assert favicon.link().startswith('<link rel="icon" type="image/png" href="data:image/png;base64,')
+    assert favicon.link() in html_page.split("</head>")[0]
     # Original HarnessTax color palette preserved in compiled CSS
     for token in ("--prefix:", "--user:", "--context:", "--output:", "--waste:", "--neutral:"):
         assert token in html_page
@@ -77,5 +80,6 @@ def test_single_session_page_embeds_session_mode_report_and_credits(tmp_path):
     assert "HarnessTax authors" in html_page
     payload = _extract_payload(html_page)
     assert payload["mode"] == "session"
+    assert favicon.link() in html_page.split("</head>")[0]
     assert payload["report"]["session"] == rep["session"]
     assert payload["report"]["total"] == rep["total"]

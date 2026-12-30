@@ -40,6 +40,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable, NamedTuple
 
+from . import favicon
 from .prices import home, private_home
 
 try:
@@ -249,6 +250,7 @@ def _html(*paragraphs: str) -> bytes:
     """A page of a few paragraphs, in the browser's own light or dark colors."""
     return ("<!doctype html><html lang=en><meta charset=utf-8>"
             "<meta name=viewport content='width=device-width, initial-scale=1'><title>HarnessTax</title>"
+            + favicon.link() +
             "<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:34em;"
             "margin:3em auto;padding:0 16px}</style><h1>HarnessTax</h1>"
             + "".join(f"<p>{p}</p>" for p in paragraphs)).encode()
@@ -267,14 +269,15 @@ GONE = _html("This HarnessTax server has no dashboard to show: its file is gone.
 
 
 class _Page(http.server.BaseHTTPRequestHandler):
-    """The dashboard at /, the way there from any other address, and an empty icon; the way to 127.0.0.1 from
+    """The dashboard at /, the way there from any other address, and its icon; the way to 127.0.0.1 from
     another name of this computer; a page that says no to a request addressed to another name, or (on Linux) from
     another user."""
 
     def version_string(self) -> str:  # the Server header, which by default also names Python's version
         return "HarnessTax"
 
-    error_message_format = "<!doctype html><title>HarnessTax</title><p>HarnessTax: %(code)d %(message)s</p>"
+    error_message_format = ("<!doctype html><title>HarnessTax</title>" + favicon.link()
+                            + "<p>HarnessTax: %(code)d %(message)s</p>")
 
     def do_GET(self) -> None:
         self._answer(body=True)
@@ -293,8 +296,9 @@ class _Page(http.server.BaseHTTPRequestHandler):
         if name != "127.0.0.1":  # localhost or [::1]: the same address at 127.0.0.1 (see the module's docstring)
             target = self.path if self.path.startswith("/") else "/"
             self._send(302, b"", body, location=f"http://127.0.0.1{port or ''}{target}")
-        elif path == "/favicon.ico":  # every browser asks for it: no icon, and no error
-            self._send(204, b"", body)
+        elif path == "/favicon.ico":  # what a browser asks for on its own; without an icon, no error either
+            icon = favicon.png()
+            self._send(200 if icon else 204, icon, body, content_type="image/png")
         elif path == "/api/report" and self.server.render_json is not None:
             data = self.server.render_json()
             self.server.visited = time.monotonic()

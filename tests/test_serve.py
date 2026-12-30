@@ -13,7 +13,7 @@ import urllib.request
 
 import pytest
 
-from harnesstax import serve
+from harnesstax import favicon, serve
 
 OPEN = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
 
@@ -123,11 +123,13 @@ def test_every_other_address_leads_to_the_dashboard(page, servers):
         status, headers, body = _get(url + other)
         assert (status, headers["Location"], body) == (302, "/", b"") and _guarded(headers), other
         assert OPEN(url + other).read() == b"<p>first</p>"  # where a browser goes on its own
-    status, headers, _ = _get(url + "favicon.ico")  # browsers ask for it: no icon, and no error
-    assert status == 204 and _guarded(headers)
+    status, headers, body = _get(url + "favicon.ico")  # browsers ask for it on their own
+    assert (status, headers["Content-Type"], body) == (200, "image/png", favicon.png()) and _guarded(headers)
+    assert body.startswith(b"\x89PNG")
     page.unlink()  # the right address, but the dashboard's file is gone
     status, headers, body = _get(url)
     assert status == 404 and b"its file is gone" in body and _guarded(headers)
+    assert favicon.link().encode() in body  # the server's own pages show the icon too
 
 
 # Through an SSH tunnel, the port in the Host header is the one on your own computer, which may be another
