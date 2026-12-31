@@ -1,4 +1,4 @@
-"""The HarnessTax coin as the icon of every page: `public/harnesstax-logo.png` at 64 by 64 pixels.
+"""The HarnessTax coin as the icon of every page: `public/harnesstax-logo.svg` at 64 by 64 pixels.
 
 Pages carry it inside them, so that a dashboard opened as a file shows it too, with nothing to fetch."""
 

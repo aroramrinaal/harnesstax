@@ -27,20 +27,19 @@
   color: var(--ink-bright);
 }
 
+/* Two pixels to each square of the coin's grid, so that its edges stay sharp. */
 .coin-mark {
   flex: none;
-  width: 25px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
+  shape-rendering: crispEdges;
 }
 
 .coin-rim {
   fill: var(--coin-rim);
-  shape-rendering: crispEdges;
 }
 
 .coin-dollar {
-  font: 600 2.6px var(--mono);
-  letter-spacing: 0;
   fill: #ffffff;
 }
 
