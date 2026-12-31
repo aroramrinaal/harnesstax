@@ -37,6 +37,7 @@ decimal digits.
 | --- | --- | --- |
 | Escape | `FakeModel` | `gen-fake-N` |
 | MCA preview lab | `MockProvider`, `MockHostA`, `MockHostB` | `gen-mock`, `gen-mock-N`, `chatcmpl-mock-N` |
+| MCA test suite | `HostA`, `HostB` | `chatcmpl-abc` |
 
 Either field suffices. Matching is case sensitive. The dashboard shows the matching marker and
 supports searching for it. Search **All MCA transcripts** for `simulated` to include mixed runs.
@@ -125,8 +126,18 @@ that page with `--open --live --port 0` and stops it again; a page it did not st
   say who served it: `google/...` can come through OpenRouter.
 - `promptTokens` already includes cached and cache-write tokens. Subtract them to get fresh input.
 - A failed or canceled task leaves the context unless it was kept, but its calls were still billed.
+- A kept task that stopped early leaves a history the transcript doesn't spell out. Each tool call still running gets
+  MCA's "Stopped before it finished" result. If a safety check declined the last request, that step is left out and
+  a short notice stands in its place. Both follow `completeHistory` and `acceptedHistory` in MCA's `src/agent.ts`.
 - Compaction has two stages: `mask` swaps old tool outputs for short placeholders, `summary` replaces old messages.
-- `<mca-*>` tags inside user messages are MCA's own notices, so they count as instructions.
+- `<mca-*>` tags inside user messages are MCA's own notices, so they count as instructions. So does the
+  `<skill_content>` of a skill started with `/skill`.
+- Not every user message is the user's. Images a tool opened come in one, and count as that tool's output. A subagent's
+  task and a relayed note (`mca steer --note`) count as messages between agents.
+- MCA appends the project's instruction files and the skills list to its system prompt. Both count as instructions.
+- Gemini on OpenCode Console doesn't bill earlier reasoning as input again, so it isn't carried context there. Every
+  other model we could measure does, Gemini on OpenRouter included.
+- A request cut off before the provider reported usage has an unknown cost. The report says how many there were.
 - A subagent is a session of its own. We count it under its parent, and support the older ways MCA linked them. Swarm
   workers stay separate sessions.
 - Skip `.trash/` and `index.jsonl`.
@@ -137,6 +148,11 @@ My own `~/.harnesstax/prices.json` comes first, then the known rates (`prices.js
 For an unknown model, the split is estimated from the cost MCA logged. OpenCode Go is a subscription, so it is shown at
 API prices. Sarvam bills in rupees, so it is converted to dollars.
 
-For direct DeepSeek requests, MCA includes peak-hour pricing in the recorded cost. When that cost is positive,
-HarnessTax scales the catalog rates together to match it, preserving the price ratios for fresh input, cached input
-and output. Missing or zero costs use the base rates. User overrides still take priority.
+When MCA recorded a positive cost, HarnessTax scales the catalog rates together to match it, preserving the price
+ratios for fresh input, cached input and output. The recorded cost knows what the tables can't: a price that has
+changed, or what an OpenRouter host billed. Missing or zero costs use the table's rates. User overrides still take
+priority.
+
+DeepSeek costs double in its peak hours (UTC, Monday to Friday, 1:00–4:00 and 6:00–10:00) on its own API, MiniMax and
+OpenCode Go. Go records no cost, so there the hours decide. Its `monthShare` times the plan's monthly limit gives the
+list cost to check against.

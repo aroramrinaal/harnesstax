@@ -1,5 +1,5 @@
 {
-  "about": "Provider-aware API-equivalent USD per-million-token prices for MCA providers (override any model in ~/.harnesstax/prices.json). Providers with no cache-write premium omit cache_write and bill writes at input. Sarvam entries are in INR and converted using inr_per_usd.",
+  "about": "Provider-aware API-equivalent USD per-million-token prices for MCA providers (override any model in ~/.harnesstax/prices.json). Providers with no cache-write premium omit cache_write and bill writes at input. Sarvam entries are in INR and converted using inr_per_usd. `peak` multiplies the rates in DeepSeek's peak hours (UTC, Monday to Friday, 1:00-4:00 and 6:00-10:00).",
   "inr_per_usd": 85.0,
   "provider_specific": ["openrouter", "opencode", "opencode-go", "fireworks", "tinker", "sarvam"],
   "providers": {
@@ -29,7 +29,7 @@
       "glm-5.3": {"input": 1.40, "cache_read": 0.26, "output": 4.40},
       "glm-5.3-flash": {"input": 0.15, "cache_read": 0.03, "output": 0.50},
       "glm-5.4": {"input": 1.40, "cache_read": 0.26, "output": 4.40},
-      "deepseek-v4.1-flash": {"input": 0.15, "cache_read": 0.003, "output": 0.60},
+      "deepseek-v4.1-flash": {"input": 0.15, "cache_read": 0.003, "output": 0.60, "peak": 2},
       "kimi-k3.1-pro": {"input": 2.00, "cache_read": 0.20, "output": 10.00},
       "kimi-k3.1-pro-fast": {"input": 4.00, "cache_read": 0.40, "output": 20.00},
       "kimi-k3": {"input": 3.00, "cache_read": 0.30, "output": 15.00},
@@ -60,12 +60,16 @@
       "deepseek-v4p1-flash-1017": {"input": 0.30, "cache_read": 0.006, "output": 1.20},
       "glm-5p3": {"input": 1.40, "cache_read": 0.26, "output": 4.40},
       "kimi-k3p1-pro": {"input": 2.00, "cache_read": 0.20, "output": 10.00},
-      "minimax-m3p1-flash": {"input": 0.15, "cache_read": 0.015, "output": 0.60}
+      "minimax-m3p1-flash": {"input": 0.15, "cache_read": 0.015, "output": 0.60},
+      "minimax-m4": {"input": 0.80, "cache_read": 0.05, "output": 3.10},
+      "hy4p1-flash": {"input": 0.07, "cache_read": 0.003, "output": 0.281}
     },
     "deepseek": {
-      "deepseek-flash": {"input": 0.15, "cache_read": 0.003, "output": 0.60},
-      "deepseek-v4.1-flash-1214": {"input": 0.15, "cache_read": 0.003, "output": 0.60},
-      "deepseek-v4-pro": {"input": 0.66, "cache_read": 0.022, "output": 1.98}
+      "deepseek-flash": {"input": 0.15, "cache_read": 0.003, "output": 0.60, "peak": 2},
+      "deepseek-v4.1-flash-1214": {"input": 0.15, "cache_read": 0.003, "output": 0.60, "peak": 2},
+      "deepseek-v4-pro": {"input": 0.66, "cache_read": 0.022, "output": 1.98, "peak": 2},
+      "deepseek-v4-flash": {"input": 0.15, "cache_read": 0.003, "output": 0.60, "peak": 2},
+      "deepseek-v4-flash-vision-exp": {"input": 0.15, "cache_read": 0.003, "output": 0.60, "peak": 2}
     },
     "minimax": {
       "minimax-m4": {"input": 0.80, "cache_read": 0.05, "output": 3.10},
@@ -74,12 +78,14 @@
         "input": 0.30, "cache_read": 0.06, "output": 1.20,
         "long": {"above": 512000, "input": 0.60, "cache_read": 0.12, "output": 2.40}
       },
-      "deepseek-flash": {"input": 0.15, "cache_read": 0.003, "output": 0.60}
+      "deepseek-flash": {"input": 0.15, "cache_read": 0.003, "output": 0.60, "peak": 2}
     },
     "stepfun": {
       "step-5": {"input": 1.00, "cache_read": 0.10, "output": 2.70},
       "step-3.5-flash": {"input": 0.10, "cache_read": 0.02, "output": 0.30},
-      "step-3.5-flash-2603": {"input": 0.10, "cache_read": 0.02, "output": 0.30}
+      "step-3.5-flash-2603": {"input": 0.10, "cache_read": 0.02, "output": 0.30},
+      "step-5-preview": {"input": 1.00, "cache_read": 0.10, "output": 2.70},
+      "step-3.7-flash": {"input": 0.20, "cache_read": 0.04, "output": 1.15}
     },
     "tinker": {
       "inkling-2-small:peft:262144:serving": {"input": 0.30, "cache_read": 0.03, "output": 1.00},
@@ -96,6 +102,8 @@
       "gemini-4-neon": {"input": 3.0, "cache_read": 0.15, "output": 15.0},
       "gemini-4-hydrogen": {"input": 1.5, "cache_read": 0.075, "output": 7.5},
       "gemini-helium": {"input": 1.5, "cache_read": 0.075, "output": 7.5},
+      "gemini-3.8-flash": {"input": 0.75, "cache_read": 0.075, "output": 3.75},
+      "gemini-3.6-flash": {"input": 0.75, "cache_read": 0.075, "output": 3.75},
       "gemini-3.5-flash-lite": {"input": 0.3, "cache_read": 0.03, "output": 2.5},
       "gemini-3.1-pro-preview": {
         "input": 2.0, "cache_read": 0.20, "output": 12.0,

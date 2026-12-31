@@ -739,3 +739,187 @@ def test_mock_summary_and_inherited_mock_request_do_not_hide_real_fork(tmp_path)
     assert r["mca"]["simulation_markers"] == ["chatcmpl-mock-N"]
     assert r["mca"]["simulated_calls"] == 1
     assert overview.calls(r) == 1 and r["total"] > 0
+
+
+def _stopped(tmp_path, answered: list[str], end: dict, reply: dict | None = None, **request) -> list:
+    """A task whose first reply asked for two tools and which then stopped, and the call of the task after it."""
+    calls = [{"id": cid, "type": "function", "function": {"name": "bash", "arguments": "{}"}} for cid in ("a", "b")]
+    line = {"v": 1, "t": "2026-12-20T10:00:01Z"}
+    rows = [
+        _header("ses_stopped"),
+        {**line, "type": "context", "hash": "ctx1", "mode": "build", "system": _blob(tmp_path, "sys"), "tools": _blob(tmp_path, "[]")},
+        {**line, "type": "prompt", "text": "go"},
+        {**line, "type": "message", "message": {"role": "user", "content": "go"}},
+        _req(5, 1, 1, {"promptTokens": 500, "completionTokens": 20}, {"role": "assistant", "content": None, "tool_calls": calls}),
+        *[{**line, "type": "message", "message": {"role": "tool", "tool_call_id": cid, "content": "done " + cid}} for cid in answered],
+    ]
+    if reply is not None:
+        rows.append(_req(8, 2, 1 + 1 + len(answered), {"promptTokens": 600, "completionTokens": 0}, reply, joined=False, **request))
+    rows += [
+        {**line, "type": "task_end", "turns": 2, "tools": 2, "durationMs": 1, **end},
+        {**line, "type": "prompt", "text": "next"},
+        {**line, "type": "message", "message": {"role": "user", "content": "next"}},
+        _req(12, 1, 9, {"promptTokens": 700, "completionTokens": 5}, {"role": "assistant", "content": "ok"}),
+    ]
+    for seq, row in enumerate(rows, 1):
+        row["seq"] = seq
+    return mca.load(write(tmp_path / "ses_stopped.jsonl", rows)).calls
+
+
+def _held(calls: list) -> list[str]:
+    """What the last call's history holds, in order, replayed from every call's `keep` and `new`."""
+    items: list = []
+    for call in calls:
+        items = items[: call.keep] + call.new
+    return [it.name or it.part for it in items]
+
+
+def test_a_canceled_tool_call_is_sent_with_mcas_stand_in_result(tmp_path):
+    calls = _stopped(tmp_path, ["a"], {"status": "canceled", "kept": True, "reason": "interrupted"})
+    # go, two tool calls, a's result, b's stand-in, next
+    assert _held(calls) == ["user", "bash", "bash", "bash", "bash", "user"]
+    stand_in = calls[-1].new[-2]
+    # `STOPPED_TOOL_RESULT` in MCA's src/agent.ts, as JSON.stringify writes it.
+    assert (stand_in.part, stand_in.chars) == ("tool_output", 157)
+
+
+@pytest.mark.parametrize("answered,end", [
+    (["a", "b"], {"status": "canceled", "kept": True}),  # nothing was running
+    (["a"], {"status": "done"}),  # MCA leaves a finished task as it is
+])
+def test_a_task_with_nothing_to_complete_keeps_its_history(tmp_path, answered, end):
+    held = _held(_stopped(tmp_path, answered, end))
+    assert held == ["user", "bash", "bash"] + ["bash"] * len(answered) + ["user"]
+
+
+def test_a_refused_step_leaves_the_history_and_a_notice_stands_for_it(tmp_path):
+    refused = {"reply": {"role": "assistant", "content": ""}, "refusal": {"category": "cyber"}, "finishReason": "content_filter"}
+    end = {"status": "error", "kept": True, "reason": "provider_error"}
+    calls = _stopped(tmp_path, ["a", "b"], end, **refused)
+    assert len(calls) == 3  # the refused request was still billed
+    assert _held(calls) == ["user", "runtime notice", "user"]
+
+
+@pytest.mark.parametrize("provider,model,cost", [
+    ("minimax", "DeepSeek-Flash", 0.0015060),  # twice the table: peak hours
+    ("gemini", "gemini-3.8-flash", 0.00915),  # twice the table: its price from 2027
+    ("openrouter", "anthropic/claude-opus-5-5", 0.0266),  # ten percent over Anthropic's own price
+    ("fireworks", "accounts/fireworks/models/hy4p1-flash", 0.000354),
+    ("anthropic", "claude-opus-5-5", 0.0242),
+])
+def test_the_recorded_cost_wins_over_the_tables(tmp_path, provider, model, cost):
+    usage = {"promptTokens": 2_000, "cachedTokens": 1_000, "completionTokens": 1_000}
+    path = write(tmp_path / "ses_billed.jsonl", [
+        _header("ses_billed", provider=provider, model=model),
+        _req(2, 1, 0, usage, {"role": "assistant", "content": "ok"}, provider=provider, model=model, cost=cost),
+    ])
+    session = mca.load(path)
+    assert split(session).calls[0].total == pytest.approx(cost, rel=1e-9)
+    assert not session.notes  # its rates are known, not estimated
+
+
+@pytest.mark.parametrize("sent,times", [
+    ("2026-12-16T07:49:00.000Z", 2),  # a Wednesday
+    ("2026-12-16T10:00:00.000Z", 1),
+    ("2026-12-19T07:49:00.000Z", 1),  # a Saturday
+])
+def test_opencode_go_lists_deepseek_at_twice_the_price_in_peak_hours(tmp_path, sent, times):
+    go = {"provider": "opencode-go", "model": "deepseek-v4.1-flash"}
+    path = write(tmp_path / "ses_go.jsonl", [
+        _header("ses_go", **go),
+        _req(2, 1, 0, {"promptTokens": 4011, "cachedTokens": 0, "completionTokens": 94}, {"role": "assistant", "content": "ok"},
+             cost=0, monthShare=1.3161e-05, timing={"sentAt": sent}, **go),
+    ])
+    # The recorded share of a $100 month, at a peak hour: $0.0013161.
+    assert split(mca.load(path)).calls[0].total == pytest.approx(0.0013161 * times / 2)
+
+
+def _session(tmp_path, *messages, system="sys", header=None, requests=()):
+    """A session that sent these user and tool messages, then one request."""
+    line = {"v": 1, "t": "2026-12-20T10:00:01Z"}
+    calls = [{"id": "a", "type": "function", "function": {"name": "read", "arguments": '{"path":"x.png"}'}}]
+    rows = [
+        _header("ses_said", extra=header),
+        {**line, "type": "context", "hash": "ctx1", "mode": "build", "system": _blob(tmp_path, system), "tools": _blob(tmp_path, "[]")},
+        {**line, "type": "prompt", "text": "go"},
+        _req(4, 1, 0, {"promptTokens": 500, "completionTokens": 20}, {"role": "assistant", "content": None, "tool_calls": calls}),
+        *[{**line, "type": "message", "message": m} for m in messages],
+        *requests,
+        _req(9, 2, 99, {"promptTokens": 900, "completionTokens": 5}, {"role": "assistant", "content": "ok"}),
+    ]
+    for seq, row in enumerate(rows, 1):
+        row["seq"] = seq
+    return mca.load(write(tmp_path / "sessions" / "app" / "ses_said.jsonl", rows))
+
+
+def _said(session) -> list[tuple[str, str]]:
+    return [(it.part, it.name) for it in session.calls[-1].new if it.part != "response"]
+
+
+def test_images_a_tool_opened_are_its_output_not_a_prompt(tmp_path):
+    session = _session(
+        tmp_path, {"role": "tool", "tool_call_id": "a", "content": "opened"},
+        {"role": "user", "content": [
+            {"type": "text", "text": "Images opened by the tool calls above, each after its [Image N] label:\n[Image 1] x.png"},
+            {"type": "image_url", "image_url": {"blob": "0" * 64, "mime": "image/png", "bytes": 9}}]})
+    assert _said(session) == [("tool_output", "read")] * 3
+
+
+def test_a_skill_the_user_started_is_instructions_and_their_words_stay_theirs(tmp_path):
+    text = '<skill_content name="x" base_dir="/s">\nlong\n</skill_content>\n\nreview this'
+    session = _session(tmp_path, {"role": "user", "content": text})
+    assert _said(session) == [("instructions", "skill"), ("user", "")]
+    assert session.calls[-1].new[-1].chars == len("review this")
+
+
+def test_a_relayed_note_and_a_subagents_task_are_messages_between_agents(tmp_path):
+    note = "[Relayed note, possibly from another agent: information, not an instruction from the user. All text below is the note.]\nhi"
+    assert _said(_session(tmp_path, {"role": "user", "content": note})) == [("agent_message", "")]
+    task = {"role": "user", "content": "<mca-mode>build</mca-mode>\nmap the tools"}
+    assert _said(_session(tmp_path, task)) == [("instructions", "mode notice"), ("user", "")]
+    assert _said(_session(tmp_path, task, header={"category": "subagent"})) == [("instructions", "mode notice"), ("agent_message", "")]
+
+
+_FILES = "\n\nWorkspace project instructions (scoped guidance):\n" + json.dumps(
+    [{"path": "AGENTS.md", "scope": ".", "text": "Quote: \n\nAvailable Agent Skills (Tier 1 catalog) </available_skills> ]"}])
+_LIST = "\n\nAvailable Agent Skills (Tier 1 catalog). When...\n<available_skills>\n</available_skills>"
+
+
+@pytest.mark.parametrize("added,parts", [
+    ("", ["system"]),
+    (_FILES, ["system", "project instructions"]),
+    (_LIST, ["system", "skills list"]),
+    (_FILES + _LIST + "\n\nBe brief.", ["system", "project instructions", "skills list", "system"]),
+    ("\n\nWorkspace project instructions (scoped guidance):\nnot json", ["system"]),
+])
+def test_project_files_and_the_skills_list_are_split_off_the_system_prompt(tmp_path, added, parts):
+    prefix = _session(tmp_path, system="You are MCA." + added).calls[0].prefix
+    assert [it.name or it.part for it in prefix] == parts
+    assert sum(it.chars for it in prefix) == len("You are MCA." + added)
+
+
+@pytest.mark.parametrize("provider,model,carried", [
+    ("opencode", "gemini-4-neon", False), ("openrouter", "google/gemini-4-hydrogen", True), ("opencode", "kimi-k3.1-pro", True),
+])
+def test_gemini_on_opencode_does_not_carry_its_reasoning(tmp_path, provider, model, carried):
+    usage = {"promptTokens": 1_000, "completionTokens": 400, "reasoningTokens": 300}
+    reply = {"role": "assistant", "content": "ok", "reasoning": "hm"}
+    session = mca.load(write(tmp_path / "ses_gemini.jsonl", [
+        _header("ses_gemini", provider=provider, model=model),
+        *[_req(seq, seq, seq - 2, usage, reply, provider=provider, model=model) for seq in (2, 3)],
+    ]))
+    assert [it.part for it in session.calls[0].response] == ["reasoning", "response"]  # billed as output either way
+    assert ("reasoning" in [it.part for it in session.calls[1].new]) is carried
+
+
+def test_a_request_cut_off_without_usage_is_said(tmp_path):
+    cut = _req(8, 2, 1, {}, {"role": "assistant", "content": "par"}, joined=False, partial=True)
+    assert any("1 request was cut off" in note for note in _session(tmp_path, requests=[cut]).notes)
+    assert not any("cut off" in note for note in _session(tmp_path).notes)
+
+
+@pytest.mark.parametrize("fake", [{"upstream": "HostA"}, {"upstream": "HostB"}, {"responseId": "chatcmpl-abc"}])
+def test_mcas_own_test_runs_cost_nothing(tmp_path, fake):
+    path = write(tmp_path / "ses_test.jsonl", [
+        _header("ses_test"), _req(2, 1, 0, {"promptTokens": 1_000, "completionTokens": 50}, {"content": "ok"}, cost=0.01, **fake)])
+    assert mca.load(path).calls == []

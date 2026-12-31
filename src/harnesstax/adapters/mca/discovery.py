@@ -70,10 +70,10 @@ _SIMULATOR_IDS = re.compile(r"(gen-fake|gen-mock|chatcmpl-mock)-[0-9]+")
 def simulation_marker(request: dict) -> str | None:
     """Report bounded evidence without storing arbitrary upstream names or response IDs."""
     upstream = request.get("upstream")
-    if upstream in ("FakeModel", "MockProvider", "MockHostA", "MockHostB"):
+    if upstream in ("FakeModel", "MockProvider", "MockHostA", "MockHostB", "HostA", "HostB"):
         return upstream
     rid = request.get("responseId")
-    if rid == "gen-mock":
+    if rid in ("gen-mock", "chatcmpl-abc"):
         return rid
     if isinstance(rid, str) and (match := _SIMULATOR_IDS.fullmatch(rid)):
         return match[1] + "-N"
