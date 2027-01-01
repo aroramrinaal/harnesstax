@@ -73,8 +73,27 @@ export interface SubagentSummary {
   by_type: Record<string, SubagentTypeRow>;
 }
 
+/** One task that was stopped: what it cut off, and how long until a later prompt (null when unknown). */
+export interface McaStop {
+  task: number;
+  at: string;
+  during: "reply" | "tool" | "subagent" | "between steps" | "start";
+  tools: string[];
+  /** Replies cut off before the provider said what they used. */
+  unmetered: number;
+  continued: boolean;
+  continued_after: number | null;
+}
+
+/** How a session's tasks ended. */
+export interface McaEndings {
+  ending?: "done" | "stopped" | "limit" | "failed" | "unfinished" | null;
+  tasks?: number;
+  stops?: McaStop[];
+}
+
 export interface SessionListRow {
-  mca?: {
+  mca?: McaEndings & {
     category: string;
     forked_from?: string;
     parent_session?: string;
@@ -193,7 +212,11 @@ export interface SessionSubagents {
 }
 
 export interface SessionReportData {
-  mca?: { simulated_only?: boolean; simulated_calls?: number };
+  mca?: McaEndings & {
+    simulated_only?: boolean;
+    simulated_calls?: number;
+    children?: Record<string, McaEndings>;
+  };
   project_unavailable?: boolean;
   harness: string;
   session: string;

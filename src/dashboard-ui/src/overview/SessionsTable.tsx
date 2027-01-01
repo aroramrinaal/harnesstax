@@ -3,6 +3,7 @@ import { HarnessMark } from "../components/HarnessMark";
 import { ModelCell } from "../components/ModelName";
 import { SplitBar } from "../components/SplitBar";
 import { dollars, fullDate, projectShort, shortId } from "../lib/format";
+import { endingLabel } from "../lib/stops";
 import type { SessionListRow } from "../types";
 
 interface SessionsTableProps {
@@ -64,6 +65,9 @@ function SessionSlot({ current, showHarnessCol, onOpen }: Pick<SessionsTableProp
               {row.mca && (
                 <small title={[row.session, row.mca.parent_session, row.mca.forked_from].filter(Boolean).join(" · ")}>
                   {row.mca.category}
+                  {!row.mca.excluded && endingLabel(row.mca) && (
+                    <> · <span className="stop-tag">{endingLabel(row.mca)}</span></>
+                  )}
                   {row.mca.forked_from && row.mca.category !== "fork" && " · fork"}
                   {row.mca.nested && " · opens parent"}
                   {!!row.mca.simulated_calls && !row.mca.excluded && ` · ${row.mca.simulated_calls} simulated calls excluded`}
@@ -72,7 +76,7 @@ function SessionSlot({ current, showHarnessCol, onOpen }: Pick<SessionsTableProp
                     <>
                       {" · "}{row.mca.excluded} · {row.mca.attempts} attempt{row.mca.attempts === 1 ? "" : "s"}
                       <br />
-                      {row.mca.status?.replaceAll("_", " ")}
+                      {endingLabel(row.mca) ?? row.mca.status?.replaceAll("_", " ")}
                       {row.mca.finish === "tool_calls" && " after tool call"}
                       {row.mca.finish === "interrupted" && " during response"}
                       <br />

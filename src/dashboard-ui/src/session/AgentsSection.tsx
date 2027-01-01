@@ -99,7 +99,7 @@ export function AgentsSection({ report, onOpenRun }: AgentsSectionProps) {
         </ol>
       </div>
 
-      {subagents.runs && subagents.runs.length > 0 && <SubagentRuns runs={subagents.runs} onOpen={onOpenRun} />}
+      {subagents.runs && subagents.runs.length > 0 && <SubagentRuns runs={subagents.runs} endings={report.mca?.children} onOpen={onOpenRun} />}
       <RepeatedCalls subagents={subagents} style={{ marginTop: 12 }} />
     </section>
   );

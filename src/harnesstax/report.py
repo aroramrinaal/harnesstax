@@ -10,7 +10,7 @@ from .formatting import (PALETTES, dollars, html_styles, listing, paint, paint_s
                          printable, short_number, shorten, terminal_styles, wrap)
 from .session import LABELS
 
-TITLES = ("Where the cost goes", "First request", "Tools", "Context growth", "Subagents", "Calls by role", "Notes")
+TITLES = ("Where the cost goes", "First request", "Tools", "Context growth", "Subagents", "Calls by role", "Stops", "Notes")
 NO_CALLS = "HarnessTax: this session has no model calls yet."
 ALL_COPIED = "HarnessTax: this session only holds a copy of an earlier one's model calls, which are counted there."
 
@@ -26,6 +26,7 @@ LABEL, COST, SHARE = 42, 13, 8  # the columns of "First request": a label, an am
 TOOL_NAME = 27
 TOOL_COLUMNS = (("definition", 10), ("calls", 8), ("outputs", 9), ("total", 8))
 TOOL_ROWS = 5
+STOP_ROWS = 5  # the most stops with a line of their own: the latest
 # Under the tools never called: at most this many names on a line, then how many more; and at most this many MCP
 # servers on lines of their own, then the rest on one line.
 NEVER_CALLED_NAMES, NEVER_CALLED_SERVERS = 5, 3
@@ -65,6 +66,7 @@ def render(r: dict, theme: str | None = None, body: bool = False) -> str:
     lines += _tools(r, money)
     lines += _growth(r)
     lines += _subagents(r, money)
+    lines += _stops(r)
     if r["notes"]:
         lines += ["", "Notes"] + [f"  - {n}" for n in r["notes"]]
     # What comes from the log, before any color of the report's own. (The table's rows hold only the report's words.)
@@ -349,6 +351,60 @@ def _subagents(r: dict, money) -> list[str]:
                      f"{shorten(s['repeat_examples'][0], REPEAT_LABEL)}")
     lines.append(f"Calls by role: {calls}")
     return lines
+
+
+def _stops(r: dict) -> list[str]:
+    """The tasks the user stopped (MCA says so): what each stop cut off, and when a later prompt continued."""
+    mca = r.get("mca") or {}
+    stops = mca.get("stops") or []
+    children = [c for c in (mca.get("children") or {}).values() if c.get("ending") == "stopped"]
+    unfinished = mca.get("ending") == "unfinished"
+    if not stops and not children and not unfinished:
+        return []
+    lines = [""]
+    if stops:
+        now = "last task stopped" if mca["ending"] == "stopped" else "continued later"
+        lines.append(f"Stops: {len(stops):,} of {plural(mca['tasks'], 'task')} · {now}")
+    else:
+        lines.append("Stops: none in the main agent" if children else "Stops: none")
+    if len(stops) > STOP_ROWS:
+        lines.append(f"  {len(stops) - STOP_ROWS:,} earlier")
+    for stop in stops[-STOP_ROWS:]:
+        items = [f"Task {stop['task']}: {stopped_during(stop)}"]
+        if stop["unmetered"]:
+            items.append("cost unknown")
+        if stop["continued"]:
+            after = stop["continued_after"]
+            items.append("continued" if after is None else "continued at once" if after < 1
+                         else f"continued {duration(after)} later")
+        else:
+            items.append("not continued")
+        lines.append("  " + " · ".join(items))
+    if children:
+        unknown = sum(s["unmetered"] for c in children for s in c["stops"])
+        lines.append(f"  {plural(len(children), 'subagent')} stopped" + (" · cost of its last reply unknown" if unknown else ""))
+    if unfinished:
+        lines.append("  The latest task has no ending: still running, or MCA was killed")
+    return lines
+
+
+def stopped_during(stop: dict) -> str:
+    """What a stop cut off, in a few words."""
+    if stop["during"] == "tool":
+        return f"during {listing(stop['tools'], 2)}"
+    return {"reply": "during a reply", "subagent": "during a subagent", "start": "before a reply"}.get(
+        stop["during"], stop["during"])
+
+
+def duration(seconds: float) -> str:
+    """A length of time in its largest unit: '23 sec', '4 min', '2 hours', '3 days'."""
+    if seconds < 59.5:
+        return f"{round(seconds)} sec"
+    if seconds < 3570:
+        return f"{round(seconds / 60)} min"
+    if seconds < 47.5 * 3600:
+        return plural(round(seconds / 3600), "hour")
+    return plural(round(seconds / 86400), "day")
 
 
 def tool_name(name: str, server: bool = True) -> str:

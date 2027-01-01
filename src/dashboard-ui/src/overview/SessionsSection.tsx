@@ -28,10 +28,12 @@ export function SessionsSection({ rows, extra = EMPTY, reports, showHarnessCol }
   const inventory = useMemo(() => [...rows.filter((r) => r.mca), ...extra], [rows, extra]);
   const excluded = extra.filter((r) => r.mca?.excluded && r.mca.excluded !== "simulated");
   const children = extra.length - excluded.length - simulated.length;
+  const stopped = inventory.filter((r) => r.mca?.stops?.length).length;
   const views = [
     { value: "priced", label: "In cost totals", meta: String(rows.length) },
     ...(showHarnessCol ? [{ value: "mca", label: "MCA in cost totals", meta: String(inventory.length - extra.length) }] : []),
     { value: "all", label: "All MCA transcripts", meta: String(inventory.length) },
+    ...(stopped > 0 ? [{ value: "stopped", label: "With stops", meta: String(stopped) }] : []),
     ...categories.map(([value, label]) => ({
       value, label, meta: String(inventory.filter((r) => r.mca?.category === value).length),
     })),
@@ -45,6 +47,7 @@ export function SessionsSection({ rows, extra = EMPTY, reports, showHarnessCol }
     if (scope === "all") return inventory;
     if (scope === "simulated") return extra.filter((r) => r.mca?.excluded === "simulated");
     if (scope === "excluded") return extra.filter((r) => r.mca?.excluded && r.mca.excluded !== "simulated");
+    if (scope === "stopped") return inventory.filter((r) => r.mca?.stops?.length);
     if (scope === "lineage") return inventory.filter((r) => r.mca?.forked_from);
     return inventory.filter((r) => r.mca?.category === scope);
   }, [rows, extra, inventory, scope]);
@@ -102,6 +105,7 @@ export function SessionsSection({ rows, extra = EMPTY, reports, showHarnessCol }
           {simulated.length > 0 && (
             <button onClick={() => setScope("simulated")}>{simulated.length} simulated</button>
           )}
+          {stopped > 0 && <button onClick={() => setScope("stopped")}>{stopped} with stops</button>}
           <button onClick={() => setScope("excluded")}>{excluded.length} excluded</button>
         </div>
       )}

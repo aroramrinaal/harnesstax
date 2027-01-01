@@ -3,9 +3,11 @@ import { CostBreakdown } from "../components/CostBreakdown";
 import { Notes } from "../components/Notes";
 import { Page } from "../components/Page";
 import type { DockSection } from "../components/SectionDock";
+import { StopList, hasStops } from "../components/StopList";
 import { useLiveReport } from "../hooks/useLiveReport";
 import { SubagentInspector } from "../inspector/SubagentInspector";
 import { sumParts } from "../lib/costs";
+import { plural } from "../lib/format";
 import type { GroupKey, SessionReportData } from "../types";
 import { AgentsSection } from "./AgentsSection";
 import { CostliestOutputs } from "./CostliestOutputs";
@@ -35,6 +37,7 @@ export function SessionPage({ report: initialReport, made: initialMade, live = f
   const hasFirstParts = first !== null && Object.values(first.by_part).some((tokens) => tokens > 0);
   const hasTools = report.tools.by_tool.length + (report.tools.never_called?.length ?? 0) > 0;
   const hasSubagents = report.subagents.started > 0;
+  const showStops = hasStops(report.mca);
 
   const sections = useMemo<DockSection[]>(
     () => [
@@ -43,8 +46,9 @@ export function SessionPage({ report: initialReport, made: initialMade, live = f
       ...(hasTools ? [{ id: "tools", label: "Tools" }] : []),
       ...(outputs.length > 0 ? [{ id: "outputs", label: "Outputs" }] : []),
       ...(hasSubagents ? [{ id: "subagents", label: "Agents" }] : []),
+      ...(showStops ? [{ id: "stops", label: "Stops" }] : []),
     ],
-    [hasTools, outputs.length, hasSubagents],
+    [hasTools, outputs.length, hasSubagents, showStops],
   );
 
   const runs = report.subagents.runs ?? [];
@@ -94,6 +98,17 @@ export function SessionPage({ report: initialReport, made: initialMade, live = f
       {hasTools && <SessionTools tools={report.tools} />}
       {outputs.length > 0 && <CostliestOutputs outputs={outputs} tools={report.tools} />}
       {hasSubagents && <AgentsSection report={report} onOpenRun={setOpenRun} />}
+      {report.mca && showStops && (
+        <section id="stops" className="section" aria-labelledby="stops-title">
+          <div className="sec-head">
+            <h2 id="stops-title" className="sec-title">
+              Stops{" "}
+              <span className="sec-sub">{report.mca.stops?.length ?? 0} of {plural(report.mca.tasks ?? 0, "task")}</span>
+            </h2>
+          </div>
+          <StopList mca={report.mca} />
+        </section>
+      )}
 
       <Notes made={made} notes={report.notes} notesTerm="This session" inDollars={report.unit !== "tokens"} />
     </Page>

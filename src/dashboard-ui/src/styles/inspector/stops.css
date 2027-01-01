@@ -1,0 +1,34 @@
+/* Tasks the user stopped: the tag on a session and the rows of its stops. */
+
+.stop-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--edge-hi);
+  color: var(--ink-bright);
+  white-space: nowrap;
+}
+
+.stop-row {
+  grid-template-columns: 64px minmax(0, 1fr) 104px 188px;
+}
+
+.stop-row .stop-wide,
+.stop-row .stop-unknown {
+  grid-column: 2 / -1;
+}
+
+.stop-row .stop-unknown {
+  margin-top: -8px;
+  color: var(--ink-3);
+}
+
+@media (max-width: 640px) {
+  .stop-row {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .stop-row > :nth-child(n + 3) {
+    grid-column: 2 / -1;
+    margin-top: -8px;
+  }
+}

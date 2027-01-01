@@ -52,7 +52,34 @@ Launch category, task outcome and cost coverage are independent. `other` means t
 unrecognized. A canceled task can have a partial first response, a completed tool call or several
 billable turns. A provider error can recur across prompts. HarnessTax counts recorded token usage
 even on interrupted tasks. Without usage, model prices alone cannot reconstruct the bill.
-The dashboard shows the last outcome and request count, excluding copied history.
+For excluded sessions, the dashboard shows the last outcome and request count, excluding copied history.
+
+## Stopped and continued tasks
+
+One transcript holds one session, and each prompt starts a task. MCA continues a stopped session in the same file,
+minutes or days later, so HarnessTax reads how every task ended, not only the last. The code is in
+[`endings.py`](../../src/harnesstax/adapters/mca/endings.py).
+
+| `ending` | What MCA logged for the last task |
+| --- | --- |
+| `done` | `done` |
+| `stopped` | `canceled`, with the reason `interrupted` in newer versions |
+| `limit` | a limit on turns, tool calls, cost or time |
+| `failed` | `error`, such as a provider error |
+| `unfinished` | nothing: it is still running, or MCA was killed |
+
+`mca.stops` in the JSON report lists each stopped task: its number, what the stop cut off (`during`, `tools`), how
+many replies it cut off before they reported usage (`unmetered`), and the seconds until the next prompt
+(`continued_after`). The report's **Stops** section shows the latest five. In the dashboard, a session is marked
+“stopped” when its last task was, or “2 stops” when it went on; **with stops** lists them all.
+
+- Stops never change a cost. What a stopped task spent is counted, on the day it was spent.
+- A reply cut off mid-stream has no usage in the log, so its cost is unknown and not in the total.
+- Any later prompt counts as continuing. The log can't say whether it was the same work.
+- The log can't say who stopped a task: Esc, the dashboard's stop button and a closed terminal look the same. When a
+  killed session is resumed, MCA closes its last task as interrupted, so that reads as a stop too.
+- A fork leaves out the stops it copied. A subagent's stop is listed under its parent.
+- `status` keeps MCA's own word for the last task.
 
 ## Replay real sessions
 

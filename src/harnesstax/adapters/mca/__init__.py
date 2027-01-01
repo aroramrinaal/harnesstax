@@ -5,6 +5,7 @@ Layout:
   messages.py    context blobs, `<mca-*>` runtime notice splitting, assistant replies, Usage math
   pricing.py     4-tier price resolution (user overrides, provider catalog, bundled prices, logged-cost fallback)
   prices.json    provider-aware API-equivalent USD price tables (including OpenCode Go & Sarvam INR)
+  endings.py     how each task ended, and the user's stops
   replay.py      per-agent transcript replay state machine (tasks, rollbacks, 2-stage compaction)
 """
 
@@ -29,6 +30,7 @@ from .discovery import (
     simulation_marker,
     subagent_logs,
 )
+from .endings import endings
 from .pricing import INR_PER_USD
 from .replay import Notes, load_agent
 
@@ -51,7 +53,6 @@ def _metadata(header: dict, rows: list[dict]) -> dict:
     title = next((r.get("title") for r in reversed(rows) if r.get("type") == "title"), "")
     local = list(own_rows(rows, header))
     requests = [r for r in local if r.get("type") == "request"]
-    end = next((r for r in reversed(local) if r.get("type") == "task_end"), {})
     auxiliary = [q for row in local if row.get("type") == "compaction"
                  for q in row.get("requests") or [] if isinstance(q, dict)]
     markers = [marker for req in requests + auxiliary if (marker := simulation_marker(req))]
@@ -70,7 +71,7 @@ def _metadata(header: dict, rows: list[dict]) -> dict:
         "created": header.get("t") or "", "attempts": len(requests),
         "model": model.get("id") if isinstance(model, dict) else model,
         "provider": last.get("provider") or header.get("provider"),
-        "status": end.get("reason") or end.get("status") or ("unfinished" if requests else "no requests"),
+        **endings(rows, header),
     }
 
 

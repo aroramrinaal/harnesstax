@@ -4,8 +4,10 @@ import { CostBreakdown } from "../components/CostBreakdown";
 import { HarnessMark } from "../components/HarnessMark";
 import { ModelTags } from "../components/ModelName";
 import { RepeatedCalls } from "../components/RepeatedCalls";
+import { StopList, hasStops } from "../components/StopList";
 import { sumParts } from "../lib/costs";
-import { dollars, fullDate, heroDollars, percent, shortId, shortNumber, toolLabel } from "../lib/format";
+import { dollars, fullDate, heroDollars, percent, plural, shortId, shortNumber, toolLabel } from "../lib/format";
+import { endingLabel } from "../lib/stops";
 import type { CostliestOutput, FirstRequest, GroupKey, SessionReportData } from "../types";
 import { Block, Inspector, type InspectorNav } from "./Inspector";
 import { SessionKpis } from "./SessionKpis";
@@ -36,6 +38,7 @@ export function SessionInspector({ report, ...nav }: SessionInspectorProps) {
             <span>{report.harness}</span>
           </span>
           <span className="mono-bright">{shortId(report.session)}</span>
+          {endingLabel(report.mca) && <span className="stop-tag">{endingLabel(report.mca)}</span>}
           {report.started && <span className="hero-range">{fullDate(report.started)}</span>}
         </>
       }
@@ -60,6 +63,12 @@ export function SessionInspector({ report, ...nav }: SessionInspectorProps) {
       />
 
       <SessionKpis report={report} />
+
+      {report.mca && hasStops(report.mca) && (
+        <Block title="Stops" note={`${report.mca.stops?.length ?? 0} of ${plural(report.mca.tasks ?? 0, "task")}`}>
+          <StopList mca={report.mca} />
+        </Block>
+      )}
 
       <Block title="Cost split">
         <CostBreakdown

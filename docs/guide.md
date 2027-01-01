@@ -45,6 +45,7 @@ page, and a menu on each section picks all your agents or one of them:
 - where the cost goes, part by part
 - the cost by day or week
 - every session, most expensive first, which opens to its full report
+- for MCA, the sessions that were stopped, and whether they went on ([details](adapters/MCA.md#stopped-and-continued-tasks))
 - each tool, with what its definition, calls and outputs cost, and the tools no session ever called
 - the main agent and the subagents, by type
 

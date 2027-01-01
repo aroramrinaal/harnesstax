@@ -2,6 +2,7 @@ import { ContextRamp } from "../components/ContextRamp";
 import { CostBand } from "../components/CostBand";
 import { ModelTags } from "../components/ModelName";
 import { dollars, heroDollars, shortNumber } from "../lib/format";
+import { endingLabel } from "../lib/stops";
 import { callCount, roleCounts } from "../lib/roles";
 import type { GroupKey, SessionReportData } from "../types";
 
@@ -104,7 +105,8 @@ function SessionStats({ report }: { report: SessionReportData }) {
 /** The folder, the models and, when more than the main agent made calls, the calls of each role. */
 function SessionIdentity({ report }: { report: SessionReportData }) {
   const roles = roleCounts(report.roles);
-  if (!report.cwd && report.models.length === 0 && roles.length <= 1) return null;
+  const ending = endingLabel(report.mca);
+  if (!report.cwd && report.models.length === 0 && roles.length <= 1 && !ending) return null;
   return (
     <div className="session-identity">
       {report.cwd && (
@@ -113,6 +115,11 @@ function SessionIdentity({ report }: { report: SessionReportData }) {
         </span>
       )}
       {report.project_unavailable && <span className="part-tag">Folder unavailable · Session saved</span>}
+      {ending && (
+        <div className="role-pills">
+          <span className="part-tag">{ending}</span>
+        </div>
+      )}
       {report.models.length > 0 && <ModelTags uses={report.model_uses} />}
       {roles.length > 1 && (
         <div className="role-pills">

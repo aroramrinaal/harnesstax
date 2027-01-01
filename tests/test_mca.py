@@ -923,3 +923,112 @@ def test_mcas_own_test_runs_cost_nothing(tmp_path, fake):
     path = write(tmp_path / "ses_test.jsonl", [
         _header("ses_test"), _req(2, 1, 0, {"promptTokens": 1_000, "completionTokens": 50}, {"content": "ok"}, cost=0.01, **fake)])
     assert mca.load(path).calls == []
+
+
+# --- how each task ended ---
+
+STOP = {"status": "canceled", "kept": True, "reason": "interrupted"}
+DONE = {"status": "done", "reason": "done"}
+
+
+def _at(day: int, second: int) -> str:
+    return f"2026-12-{day:02d}T10:00:{second:02d}.000Z"
+
+
+def _tasks(tmp_path, *tasks, header=None, sid="ses_tasks") -> Path:
+    """A session of several tasks: (day, the rows between its prompt and its end, its end or None)."""
+    rows = [_header(sid, extra=header)]
+    for day, between, end in tasks:
+        rows.append({"type": "prompt", "text": "go", "t": _at(day, 0)})
+        rows += [{**row, "t": _at(day, 1)} for row in between]
+        if end is not None:
+            rows.append({"type": "task_end", "t": _at(day, 9), **end})
+    for seq, row in enumerate(rows, 1):
+        row["seq"] = seq
+    return write(tmp_path / f"{sid}.jsonl", rows)
+
+
+def _billed(cost: float = 0.01) -> dict:
+    return _req(0, 1, 0, {"promptTokens": 1000, "completionTokens": 10}, {"role": "assistant", "content": "ok"}, cost=cost)
+
+
+CUT = _req(0, 2, 0, {}, {"role": "assistant", "content": "par"}, joined=False, partial=True, finishReason="interrupted")
+
+
+def _cut_tool(name: str) -> dict:
+    return {"type": "tool", "name": name, "ok": False, "interrupted": True}
+
+
+def test_a_stop_counts_after_days_and_leaves_the_cost_alone(tmp_path):
+    r = logs.report(_tasks(tmp_path, (20, [_billed()], DONE), (20, [_billed(), CUT], STOP), (23, [_billed()], DONE)), "mca")
+    assert (r["mca"]["ending"], r["mca"]["status"], r["mca"]["tasks"]) == ("done", "done", 3)
+    stop, = r["mca"]["stops"]
+    assert (stop["task"], stop["during"], stop["unmetered"], stop["continued"]) == (2, "reply", 1, True)
+    assert stop["continued_after"] == 3 * 86400 - 9
+    assert r["total"] == pytest.approx(0.03) and overview.calls(r) == 3
+    assert [sum(day.values()) for day in r["days"].values()] == pytest.approx([0.02, 0.01])
+    text = report.render(r)
+    assert "Stops: 1 of 3 tasks · continued later" in text
+    assert "Task 2: during a reply · cost unknown · continued 3 days later" in text
+
+
+def test_a_stop_that_nobody_continued(tmp_path):
+    r = logs.report(_tasks(tmp_path, (20, [_billed(), _cut_tool("bash")], {"status": "canceled"})), "mca")
+    stop, = r["mca"]["stops"]
+    assert (r["mca"]["ending"], r["mca"]["status"]) == ("stopped", "canceled")  # as MCA wrote it, before `reason`
+    assert (stop["during"], stop["tools"], stop["continued"], stop["continued_after"]) == ("tool", ["bash"], False, None)
+    assert "Stops: 1 of 1 task · last task stopped\n  Task 1: during bash · not continued" in report.render(r)
+
+
+def test_a_latest_task_without_an_ending_does_not_borrow_an_earlier_one(tmp_path):
+    r = logs.report(_tasks(tmp_path, (20, [_billed()], DONE), (20, [_billed()], None)), "mca")
+    assert (r["mca"]["ending"], r["mca"]["status"], r["mca"]["stops"]) == ("unfinished", "unfinished", [])
+    assert "no ending" in report.render(r)
+
+
+@pytest.mark.parametrize("end,ending", [
+    (DONE, "done"), ({"status": "done"}, "done"),
+    ({"status": "done", "reason": "max_turns"}, "limit"),
+    ({"status": "canceled", "reason": "max_duration"}, "limit"),  # a time limit cancels too: nobody stopped it
+    ({"status": "error", "reason": "provider_error"}, "failed"), ({"reason": "provider_error"}, "failed"),
+])
+def test_other_endings_are_not_stops(tmp_path, end, ending):
+    r = logs.report(_tasks(tmp_path, (20, [_billed()], end)), "mca")
+    assert (r["mca"]["ending"], r["mca"]["stops"]) == (ending, [])
+    assert "Stops" not in report.render(r)
+
+
+def test_a_fork_does_not_repeat_the_stops_it_copied(tmp_path):
+    path = _tasks(tmp_path, (20, [_billed()], STOP), (21, [_billed()], DONE),
+                  header={"parent": {"id": "ses_source", "seq": 4}})
+    meta = mca.load(path).mca
+    assert (meta["tasks"], meta["stops"], meta["ending"]) == (1, [], "done")
+    # Forked mid-task: the ending that closes the copied task is not the fork's either.
+    path = _tasks(tmp_path, (20, [_billed()], STOP), (21, [_billed()], DONE),
+                  header={"parent": {"id": "ses_source", "seq": 3}}, sid="ses_midtask")
+    assert mca.load(path).mca["stops"] == []
+
+
+def test_a_stopped_subagent_is_said_beside_its_parent(tmp_path):
+    child = {"category": "subagent", "launch": {"parentSessionId": "ses_parent"}}
+    _tasks(tmp_path, (20, [_billed(), CUT], STOP), header=child, sid="ses_child")
+    path = _tasks(tmp_path, (20, [_billed(), _cut_tool("subagent")], STOP), sid="ses_parent")
+    r = logs.report(path, "mca")
+    assert r["mca"]["stops"][0]["during"] == "subagent"
+    assert r["mca"]["children"]["ses_child"]["ending"] == "stopped"
+    assert "1 subagent stopped · cost of its last reply unknown" in report.render(r)
+    notes = overview.notes(overview.summarize([r]), [])
+    assert "1 task stopped in 1 MCA session, 0 continued later." in notes  # the child's stop is its parent's
+
+
+def test_overview_counts_stops(tmp_path):
+    r = logs.report(_tasks(tmp_path, (20, [_billed(), CUT], STOP), (20, [_billed()], DONE)), "mca")
+    assert ("1 task stopped in 1 MCA session, 1 continued later; 1 cut-off reply with unknown cost."
+            in overview.notes(overview.summarize([r]), []))
+
+
+@pytest.mark.parametrize("seconds,text", [
+    (0, "0 sec"), (59.4, "59 sec"), (60, "1 min"), (3599, "1 hour"), (7200, "2 hours"), (47 * 3600, "47 hours"), (48 * 3600, "2 days"),
+])
+def test_durations(seconds, text):
+    assert report.duration(seconds) == text

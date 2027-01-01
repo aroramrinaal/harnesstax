@@ -27,7 +27,7 @@ from .formatting import (COST, END, PALETTES, SHARE, SQUADS, dollars, foreground
 from .report import calls
 from .session import GROUP_LABELS, LABELS, PARTS, group
 
-CACHE_VERSION = 20  # Antigravity: compactions of each agent
+CACHE_VERSION = 21  # MCA: how each task ended, simulator markers and logged costs
 HARNESS_ORDER = ("Claude Code", "Codex", "Pi", "MCA", "Antigravity")
 WORKERS = 8  # at most this many processes read logs at once
 # The table of harnesses: the width of the harness's name (with its indent), then each column's name and width. The
@@ -465,6 +465,13 @@ def notes(summary: dict, failed: list[Path]) -> list[str]:
                   if row["mca"].get("excluded") == "no usage")
     if missing:
         out.append(f"{plural(missing, 'MCA session')} without recorded usage excluded from cost totals.")
+    stopped = [row["mca"]["stops"] for row in summary["all"].get("sessions_list", []) if row.get("mca", {}).get("stops")]
+    if stopped:
+        stops = [stop for each in stopped for stop in each]
+        unknown = sum(stop["unmetered"] for stop in stops)
+        out.append(f"{plural(len(stops), 'task')} stopped in {plural(len(stopped), 'MCA session')}, "
+                   f"{sum(stop['continued'] for stop in stops):,} continued later"
+                   + (f"; {unknown:,} cut-off {'reply' if unknown == 1 else 'replies'} with unknown cost." if unknown else "."))
     left, partly = summary["unpriced"], summary["all"]["partly_priced"]
     if left or partly:
         models = set()  # the models with no price, of the sessions this line counts

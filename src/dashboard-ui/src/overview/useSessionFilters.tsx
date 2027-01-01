@@ -3,6 +3,7 @@ import type { DropdownOption } from "../components/Dropdown";
 import { ModelName, modelKey, modelTitle } from "../components/ModelName";
 import { modelShort } from "../lib/format";
 import { providerInfo } from "../lib/logos";
+import { endingLabel } from "../lib/stops";
 import type { ModelUse, SessionListRow } from "../types";
 
 export type SessionSort = "cost" | "date";
@@ -52,7 +53,8 @@ export function useSessionFilters(rows: SessionListRow[], pageSize: number) {
       if (model !== "all" && !r.model_uses.some((use) => modelKey(use) === model)) return false;
       if (!q) return true;
       return (
-        [r.mca?.category, r.mca?.status, r.mca?.finish, r.mca?.parent_session, r.mca?.forked_from, r.mca?.excluded]
+        [r.mca?.category, r.mca?.status, r.mca?.finish, r.mca?.parent_session, r.mca?.forked_from, r.mca?.excluded,
+          endingLabel(r.mca), r.mca?.stops?.length ? "stopped" : null]
           .some((field) => field?.toLowerCase().includes(q)) ||
         r.mca?.simulation_markers?.some((marker) => marker.toLowerCase().includes(q)) ||
         (!!r.mca?.simulated_calls && "simulated".includes(q)) ||

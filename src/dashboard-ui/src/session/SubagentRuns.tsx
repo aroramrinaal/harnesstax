@@ -1,15 +1,18 @@
 import { ModelCell } from "../components/ModelName";
 import { SplitBar } from "../components/SplitBar";
 import { dollars, shortId } from "../lib/format";
-import type { SubagentRunRow } from "../types";
+import { endingLabel } from "../lib/stops";
+import type { McaEndings, SubagentRunRow } from "../types";
 
 interface SubagentRunsProps {
   runs: SubagentRunRow[];
+  /** How each run ended, by its id, when the harness says. */
+  endings?: Record<string, McaEndings>;
   onOpen: (index: number) => void;
 }
 
 /** Every subagent the session started: a row opens its inspector. */
-export function SubagentRuns({ runs, onOpen }: SubagentRunsProps) {
+export function SubagentRuns({ runs, endings, onOpen }: SubagentRunsProps) {
   return (
     <div className="tk-table subruns-table">
       <div className="tk-thead">
@@ -25,7 +28,7 @@ export function SubagentRuns({ runs, onOpen }: SubagentRunsProps) {
       <ol className="tk-rows">
         {runs.map((run, index) => (
           <li key={run.id}>
-            <SubagentRun run={run} onOpen={() => onOpen(index)} />
+            <SubagentRun run={run} ending={endingLabel(endings?.[run.id])} onOpen={() => onOpen(index)} />
           </li>
         ))}
       </ol>
@@ -33,13 +36,14 @@ export function SubagentRuns({ runs, onOpen }: SubagentRunsProps) {
   );
 }
 
-function SubagentRun({ run, onOpen }: { run: SubagentRunRow; onOpen: () => void }) {
+function SubagentRun({ run, ending, onOpen }: { run: SubagentRunRow; ending: string | null; onOpen: () => void }) {
   const unpriced = run.calls > 0 && run.unpriced === run.calls;
   const growth = run.growth && run.growth.first_input > 0 ? run.growth.last_input / run.growth.first_input : null;
   return (
     <button type="button" className="mrow subrun-row" onClick={onOpen}>
       <span className="subrun-who" title={run.description || run.id}>
         <span className="micro-tag">{run.type}</span>
+        {ending && <span className="micro-tag">{ending}</span>}
         <span className="subrun-desc">{run.description || shortId(run.id)}</span>
       </span>
       <span className="mono-dim">
