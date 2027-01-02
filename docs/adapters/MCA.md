@@ -81,6 +81,42 @@ many replies it cut off before they reported usage (`unmetered`), and the second
 - A fork leaves out the stops it copied. A subagent's stop is listed under its parent.
 - `status` keeps MCA's own word for the last task.
 
+## Auto mode and session titles
+
+Some of what MCA spends belongs to no agent's call. HarnessTax reads two such costs, in
+[`side_costs.py`](../../src/harnesstax/adapters/mca/side_costs.py), and adds them to the session's total as parts of their
+own under “Other”. Nothing splits them by token, so the calls' own split is the same as without them.
+
+| Part | What it is | Line in the log |
+| --- | --- | --- |
+| `auto_mode` | the checks of calls that had to leave the sandbox, in MCA's Auto mode | `permission_judge` |
+| `titles` | naming and renaming the session | `title`, `title_cost` |
+
+A check asks Gemini Decision 2 first (stage 1), then DeepSeek V4.1 Flash when that one isn't sure (stage 2). What
+neither settles goes to the person. The report's **Auto mode** section says how many each one settled and what it cost,
+then the latest calls that were blocked or asked about. In the JSON, `mca.auto_mode` has the same:
+
+| Field | Meaning |
+| --- | --- |
+| `mode` | the session's permission mode at the end: `safe`, `auto` or `yolo` |
+| `checks`, `allowed`, `blocked`, `cost` | calls the judge looked at, how it settled them, and its bill in dollars |
+| `stages[]` | the same for each model. `passed_on` counts the checks it left to the next stage or to the person |
+| `asked` | questions that reached the person, in any mode, and their answers |
+| `sandboxed` | commands that stayed in the sandbox and needed no check |
+| `decisions[]` | the last 50 calls that were blocked or asked about: what, by whom, why, and the answer |
+| `by_subagents` | how many of the checks were for subagents and their cost, and the same for each one in `agents[]` |
+
+- A check's `cost` is its whole bill. Lines from before that field have only each stage's cost, which are summed.
+- A fork leaves out the checks and titles it copied. A subagent's checks count in its parent's session, as its summary
+  requests do, and not in the subagent's own row. The dashboard shows them beside that row's cost (`+$0.0003 auto`).
+- MCA's own figure for a subagent has its checks and summaries in it. So a row's cost plus its checks (plus its summary
+  requests, if it had any) is the `cost` on MCA's `subagent` end lines, and those lines' `autoMode.cost` is the
+  subagent's entry in `agents[]`.
+- Sessions from before Auto mode read as they did. Only their titles are new in the total: until version 22 of the
+  cache they were a note beside it, so a session with paid titles now costs that much more.
+- The seven recordings without token usage stay out of the cost totals, title costs included.
+- In a session counted in tokens, where no model has a price, a note says what these cost.
+
 ## Replay real sessions
 
 With sibling checkouts, run these from the HarnessTax root. The [adapter test](../../tests/test_mca_reference.py)
@@ -95,6 +131,13 @@ contains a `*Head.jsonl` and any child transcripts. Calls include child and summ
 | `two-children` | 58 | 0 | 0 | 2 | Explicit start and end events. Count the head’s 9 calls and the children’s 23 and 26 calls once each. |
 | `child-compaction` | 23 | 3 | 0 | 1 | Only the explorer compacted. It cleared five outputs after each of its calls 10, 15 and 19. The parent made two calls. |
 | `child-two-stage` | 18 | 2 | 1 | 1 | The child masks after calls 6 and 9, summarizes after call 12, then makes three more calls. The parent never compacts. |
+| `auto-mode` | 61 | 0 | 0 | 1 | Auto mode up to 123,000 tokens of context, with a resume. 8 checks cost $0.00392998185182, a quarter of the session's $0.01570677583682. |
+| `auto-fork` | 4 | 0 | 0 | 0 | A fork of it, still in Auto mode: 57 inherited calls, and 2 checks of its own. |
+| `auto-worker` | 4 | 0 | 0 | 1 | A subagent's check, in the line's first shape (no `cost` or `callId`). |
+| `auto-crew` | 47 | 0 | 0 | 5 | Three explorers and two workers in Auto mode, one continued. 4 of the 5 checks were theirs. The total, $0.005718152093, is what OpenRouter said it billed. |
+
+The test also counts each recording's cost by hand, straight from its lines in exact decimals, and expects the same
+total to twelve decimals.
 
 ```bash
 ref=../minimal-coding-agent/test/fixtures/reference
@@ -103,8 +146,8 @@ uv run harnesstax report "$ref"/sessions/child-two-stage/*Head.jsonl --harness m
 MCA_DATA_DIR="$ref" uv run harnesstax all --harness mca --out /tmp/mca-reference.html --no-link
 ```
 
-The full dashboard should show 23 MCA transcripts, with 11 sessions in cost totals, 5 nested
-subagents and 7 excluded sessions. Expect 473 calls. The `fork-source` → `fork-model` → `fork-again`
+The full dashboard should show 28 MCA transcripts, with 14 sessions in cost totals, 7 nested
+subagents and 7 excluded sessions. Expect 542 calls. The `fork-source` → `fork-model` → `fork-again`
 chain contributes three calls. The new `experiment` and `unknown-launch` scenarios cover the
 remaining launch types. The seven no-usage recordings cover partial responses, cancellation
 after a tool call and rejected requests, including eight attempts in one session.

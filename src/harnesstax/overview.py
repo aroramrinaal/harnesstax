@@ -27,7 +27,7 @@ from .formatting import (COST, END, PALETTES, SHARE, SQUADS, dollars, foreground
 from .report import calls
 from .session import GROUP_LABELS, LABELS, PARTS, group
 
-CACHE_VERSION = 21  # MCA: how each task ended, simulator markers and logged costs
+CACHE_VERSION = 23  # MCA: Auto mode's checks are listed for each subagent too
 HARNESS_ORDER = ("Claude Code", "Codex", "Pi", "MCA", "Antigravity")
 WORKERS = 8  # at most this many processes read logs at once
 # The table of harnesses: the width of the harness's name (with its indent), then each column's name and width. The
@@ -281,6 +281,8 @@ def _merge(tables: list[dict]) -> dict:
 def _row(r: dict) -> dict:
     """What the dashboard lists about a session."""
     meta = {k: v for k, v in r.get("mca", {}).items() if k != "children"}
+    if auto := meta.get("auto_mode"):  # the calls it lists are the report's: a page of sessions needs the counts
+        meta["auto_mode"] = {k: v for k, v in auto.items() if k != "decisions"}
     uses = r["model_uses"]
     if not uses and meta.get("model"):
         uses = [dict(model=meta["model"], provider=meta["provider"] or "", calls=0, roles={}, subagents={})]

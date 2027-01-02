@@ -85,8 +85,59 @@ export interface McaStop {
   continued_after: number | null;
 }
 
+/** One of the two models that check a call in MCA's Auto mode. */
+export interface AutoModeStage {
+  stage: number;
+  model: string;
+  checks: number;
+  allowed: number;
+  blocked: number;
+  passed_on: number;
+  cost: number;
+  ms: number | null;
+}
+
+/** A call Auto mode stopped, or asked the person about. */
+export interface AutoModeDecision {
+  time: string;
+  tool: string;
+  what: string;
+  outcome: "blocked" | "asked";
+  by: string;
+  reason: string;
+  answer: string | null;
+}
+
+/** What checking one subagent's calls came to. Its own cost in the list of subagents leaves this out. */
+export interface AutoModeAgent {
+  id: string;
+  type: string;
+  description: string;
+  checks: number;
+  allowed: number;
+  blocked: number;
+  cost: number;
+}
+
+/** What MCA's Auto mode decided, and what its checks cost. */
+export interface AutoMode {
+  mode: string;
+  checks: number;
+  sandboxed: number;
+  allowed: number;
+  blocked: number;
+  stages: AutoModeStage[];
+  asked: { questions: number; allowed: number; declined: number; unanswered: number };
+  cost: number;
+  unpriced: number;
+  /** Left out of a page of many sessions. */
+  decisions?: AutoModeDecision[];
+  by_subagents?: { checks: number; cost: number; agents: AutoModeAgent[] };
+}
+
 /** How a session's tasks ended. */
 export interface McaEndings {
+  auto_mode?: AutoMode;
   ending?: "done" | "stopped" | "limit" | "failed" | "unfinished" | null;
   tasks?: number;
   stops?: McaStop[];

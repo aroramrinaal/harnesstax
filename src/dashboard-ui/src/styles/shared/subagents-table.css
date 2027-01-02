@@ -15,7 +15,7 @@
 
 .subruns-table .tk-thead,
 .subrun-row {
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 92px 68px 56px 76px 18px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 92px 68px 56px 104px 18px;
 }
 
 .subrun-row {
@@ -44,10 +44,18 @@
   white-space: nowrap;
 }
 
+.subrun-checks {
+  display: block;
+  font: 500 11px var(--mono);
+  color: var(--ink-dim, inherit);
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
 @media (max-width: 960px) {
   .subruns-table .tk-thead,
   .subrun-row {
-    grid-template-columns: minmax(0, 1.4fr) 88px 64px 76px 18px;
+    grid-template-columns: minmax(0, 1.4fr) 88px 64px 104px 18px;
   }
 
   .subruns-table .tk-thead > :nth-child(2),

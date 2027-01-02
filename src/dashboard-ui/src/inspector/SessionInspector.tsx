@@ -4,6 +4,7 @@ import { CostBreakdown } from "../components/CostBreakdown";
 import { HarnessMark } from "../components/HarnessMark";
 import { ModelTags } from "../components/ModelName";
 import { RepeatedCalls } from "../components/RepeatedCalls";
+import { AutoModeList, autoModeNote } from "../components/AutoModeList";
 import { StopList, hasStops } from "../components/StopList";
 import { sumParts } from "../lib/costs";
 import { dollars, fullDate, heroDollars, percent, plural, shortId, shortNumber, toolLabel } from "../lib/format";
@@ -63,6 +64,12 @@ export function SessionInspector({ report, ...nav }: SessionInspectorProps) {
       />
 
       <SessionKpis report={report} />
+
+      {report.mca?.auto_mode && (
+        <Block title="Auto mode" note={autoModeNote(report.mca.auto_mode, report.total, report.unit)}>
+          <AutoModeList auto={report.mca.auto_mode} />
+        </Block>
+      )}
 
       {report.mca && hasStops(report.mca) && (
         <Block title="Stops" note={`${report.mca.stops?.length ?? 0} of ${plural(report.mca.tasks ?? 0, "task")}`}>

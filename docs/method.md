@@ -31,6 +31,10 @@ Two more parts appear when they apply:
   `/tree`). Its whole input counts as one part.
 - **input not in the log**: tokens the call was billed for that no logged item can hold (see rule 4).
 
+A harness can also spend money beside its calls: naming the session, or having a small model check a command before it
+runs. Where the log says what that cost (only MCA's does today), it is added to the total as a part of its own, and
+nothing splits it.
+
 ## The split
 
 Each call re-sends most of the previous call's input and appends new items. An item gets a token count when it is

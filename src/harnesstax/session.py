@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 # model acts; the accumulated context grows as the session proceeds.
 PREFIX = ("tool_defs", "system", "harness_prompt", "instructions")
 CONTEXT = ("tool_output", "agent_message", "response", "reasoning", "summary")
-PARTS = PREFIX + ("user",) + CONTEXT + ("compaction", "unlogged")
+SIDE = ("auto_mode", "titles")  # what a harness spends beside the agents' calls (SideCost), no part of any input
+PARTS = PREFIX + ("user",) + CONTEXT + ("compaction", "unlogged") + SIDE
 
 # Characters per token, used where a token count cannot be derived from the logged usage. The split replaces it
 # with the session's own measured value when the log omits sizes (split.calibrate); Claude Opus 5.5 sessions
@@ -33,6 +34,8 @@ LABELS = {
     "summary": "Compaction summaries",
     "compaction": "Compaction requests",
     "unlogged": "Input not in the log",
+    "auto_mode": "Auto mode checks",
+    "titles": "Session titles",
 }
 # The groups of parts (see `group`), in the order the dashboard stacks them: the report's order, which is also the
 # order of a request (what every call re-sends, the user prompts, what piled up, the rest of the input, then the
@@ -155,6 +158,17 @@ class CompactionEvent:
 
 
 @dataclass
+class SideCost:
+    """Money the harness spent beside the agents' calls, as its log says: a small model that names the session, or one
+    that checks a command before it runs. It belongs to no call, so nothing splits it, but it is part of the total."""
+
+    part: str  # one of SIDE
+    cost: float  # dollars
+    agent: str = "main"  # or the id of the subagent it was spent for
+    time: str = ""
+
+
+@dataclass
 class Session:
     """A session as an adapter reads it: every agent's model calls in the order they were made."""
 
@@ -166,6 +180,7 @@ class Session:
     tool_calls: list[ToolCall]
     compactions: int = 0
     compaction_events: list[CompactionEvent] = field(default_factory=list)
+    side_costs: list[SideCost] = field(default_factory=list)
     copied: int = 0  # model calls in the log that are copies of an earlier session's, and counted there
     cwd: str = ""  # the folder the session ran in
     tool_defs_logged: bool = False  # True when the log records each tool definition

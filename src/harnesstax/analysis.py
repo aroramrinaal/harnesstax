@@ -15,7 +15,8 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import date, datetime
 
-from .session import LABELS, PARTS, Call, Session, group
+from .formatting import dollars
+from .session import LABELS, PARTS, Call, Session, SideCost, group
 from .split import Split
 
 SERIES_POINTS = 240  # the most points of a growth chart (_series)
@@ -25,7 +26,9 @@ REPEAT_MIN_TOKENS = 100  # a repeated tool call counts only if its output has at
 def analyze(session: Session, result: Split) -> dict:
     """The report of a session and its split: dicts, lists, strings and numbers, ready for JSON."""
     counted = [i for i, c in enumerate(session.calls) if c.usage.input or c.usage.output]
-    total = sum(result.calls[i].total for i in counted)
+    # Side costs are dollars: a session counted in tokens can only say them in a note.
+    side = session.side_costs if result.unit == "$" else []
+    total = sum(result.calls[i].total for i in counted) + sum(s.cost for s in side)
     times = sorted(c.time for c in session.calls if c.time)
     return {
         "harness": session.harness,
@@ -39,7 +42,7 @@ def analyze(session: Session, result: Split) -> dict:
         "models": _models(session, counted),
         "model_uses": _model_uses(session, (session.calls[i] for i in counted)),
         "total": total,
-        "parts": _parts(result, total),
+        "parts": _parts_for(result.calls, total, side),
         "roles": _roles(session, result, counted),
         "first_request": _first_request(session, result),
         "tools": _tools(session, result, total),
@@ -49,14 +52,14 @@ def analyze(session: Session, result: Split) -> dict:
         "mask_compactions": sum(ev.stage == "mask" for ev in session.compaction_events),
         "compaction_events": _compaction_events(session, result),
         "copied": session.copied,
-        "days": _days(session, result),
+        "days": _days(session, result, side),
         "unpriced": sorted(m for m in result.unpriced if m),
         "notes": session.notes + _usage_notes(session, result),
     }
 
 
-def _days(session: Session, result: Split) -> dict:
-    """Each day's cost by group, each call counted on the (local) day it was made."""
+def _days(session: Session, result: Split, side: list[SideCost]) -> dict:
+    """Each day's cost by group, each call and side cost counted on the (local) day it was made."""
     days = defaultdict(lambda: defaultdict(float))
     for call, cost in zip(session.calls, result.calls):
         day = local_day(call.time)
@@ -64,6 +67,9 @@ def _days(session: Session, result: Split) -> dict:
             for part, value in cost.parts.items():
                 days[day][group(part)] += value
             days[day]["output"] += cost.output
+    for s in side:
+        if day := local_day(s.time):
+            days[day][group(s.part)] += s.cost
     return {d: dict(g) for d, g in sorted(days.items())}
 
 
@@ -109,18 +115,16 @@ def _model_uses(session: Session, calls: Iterable[Call]) -> list[dict]:
     return sorted(uses, key=lambda u: ("main" not in u["roles"], -u["calls"], u["model"], u["provider"]))
 
 
-def _parts(result: Split, total: float) -> list[dict]:
-    """Each part's cost and share over the session, in the order of PARTS, and the output last."""
-    return _parts_for(result.calls, total)
-
-
-def _parts_for(call_results: list, total: float) -> list[dict]:
-    """Each part's cost and share across a slice of CallCost objects, in the order of PARTS, and output last."""
+def _parts_for(call_results: list, total: float, side: Iterable[SideCost] = ()) -> list[dict]:
+    """Each part's cost and share across a slice of CallCost objects and the costs beside them, in the order of PARTS,
+    and output last."""
     cost = defaultdict(float)
     for c in call_results:
         for part, value in c.parts.items():
             cost[part] += value
         cost["output"] += c.output
+    for s in side:
+        cost[s.part] += s.cost
     reasoning = sum(c.reasoning for c in call_results)
     rows = [{"part": p, "label": LABELS[p], "group": group(p), "cost": cost[p], "share": _fraction(cost[p], total)}
             for p in PARTS if cost.get(p)]
@@ -461,6 +465,10 @@ def _usage_notes(session: Session, result: Split) -> list[str]:
         notes.append(f"No price for {which}; those calls count as $0. Add prices in ~/.harnesstax/prices.json.")
     if result.unit == "tokens":
         notes.append("No model of this session has a price, so the report counts tokens instead of dollars.")
+        beside = defaultdict(float)
+        for s in session.side_costs:
+            beside[LABELS[s.part]] += s.cost
+        notes += [f"{label} cost {dollars(cost)}, which the token counts leave out." for label, cost in beside.items()]
     unlogged = sum(c.parts.get("unlogged", 0.0) for c in result.calls)
     if unlogged:
         notes.append("Part of the input is not in the log: the harness sent text that its log does not keep.")

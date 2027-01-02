@@ -39,5 +39,6 @@
 @import "./inspector/kpi.css";
 @import "./inspector/mini-list.css";
 @import "./inspector/stops.css";
+@import "./inspector/auto-mode.css";
 
 @import "./base/motion.css";

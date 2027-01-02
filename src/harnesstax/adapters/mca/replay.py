@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ...formatting import dollars, listing
+from ...formatting import listing
 from ...session import Call, CompactionEvent, Item, Session, ToolCall
 from .. import Interned
 from .discovery import fork_boundary, is_subagent_header, simulation_marker
@@ -33,8 +33,6 @@ class Notes:
     mask_compactions: int = 0
     calibrated_models: set[str] = field(default_factory=set)
     unmetered: int = 0
-    title_usd: float = 0.0
-    title_inr: float = 0.0
 
     def render(self) -> list[str]:
         out: list[str] = []
@@ -46,11 +44,6 @@ class Notes:
         if self.calibrated_models:
             out.append(f"Per-part rates for {listing(sorted(self.calibrated_models), 4)} were estimated from MCA's "
                        "logged per-call USD totals (total spend is exact). Add exact rates in ~/.harnesstax/prices.json.")
-        if self.title_usd or self.title_inr:
-            extra_usd = self.title_usd + self.title_inr / INR_PER_USD
-            if extra_usd > 0:
-                out.append(f"Session title requests spent an additional {dollars(extra_usd)} "
-                           "(not split by token part).")
         if self.mask_compactions:
             noun = "sweep" if self.mask_compactions == 1 else "sweeps"
             out.append(f"Context masking ran {self.mask_compactions} {noun} (replaced old tool outputs with short placeholders).")
@@ -208,14 +201,6 @@ def load_agent(path: Path, rows: list[dict], header: dict, agent_id: str, role: 
                                        else complete_history(path, active_slots, open_tools, notes))
                 active_slots = []
                 in_task = False
-
-        elif kind in ("title", "title_cost"):
-            tcost = r.get("cost")
-            if isinstance(tcost, (int, float)) and tcost > 0:
-                if str(r.get("currency") or "USD").upper() == "INR":
-                    notes.title_inr += float(tcost)
-                else:
-                    notes.title_usd += float(tcost)
 
     if history:
         destination.copied += sum(bool(c.usage.input or c.usage.output) for c in history.calls)
