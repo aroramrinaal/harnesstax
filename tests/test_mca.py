@@ -463,9 +463,12 @@ def test_pricing_opencode_go_openrouter_late_cost_sarvam_and_titles(tmp_path):
     ])
     or_s = mca.load(or_file)
     or_rep = analyze(or_s, split(or_s))
-    assert or_rep["unit"] == "$" and abs(or_rep["total"] - 0.042) < 1e-6
+    assert or_rep["unit"] == "$" and abs(or_rep["total"] - (0.042 + 0.002 + 0.003)) < 1e-9
     assert any("estimated from MCA's logged" in n for n in or_rep["notes"])
-    assert any("$0.005" in n or "$0.01" in n for n in or_rep["notes"])
+    # Naming the session is a part of its own, which belongs to no call.
+    titles, = [p for p in or_rep["parts"] if p["part"] == "titles"]
+    assert titles["group"] == "other" and abs(titles["cost"] - 0.005) < 1e-9
+    assert abs(sum(r["cost"] for r in or_rep["roles"].values()) - 0.042) < 1e-9
 
     # 3. Known OpenRouter model uses exact official bucket ratios scaled to OpenRouter's exact billed cost (no warning note!).
     or_known = proj / "ses_fe5de1a2b3c4openrouterKn01.jsonl"

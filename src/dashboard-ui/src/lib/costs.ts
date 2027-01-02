@@ -22,6 +22,8 @@ export const PART_LABELS: Record<string, string> = {
   summary: "Compaction summaries",
   compaction: "Compaction requests",
   unlogged: "Input not in log",
+  auto_mode: "Auto mode checks",
+  titles: "Session titles",
   output: "Output",
 };
 
@@ -38,6 +40,8 @@ export const PART_ORDER = [
   "summary",
   "compaction",
   "unlogged",
+  "auto_mode",
+  "titles",
   "output",
 ] as const;
 

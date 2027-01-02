@@ -10,7 +10,8 @@ from .formatting import (PALETTES, dollars, html_styles, listing, paint, paint_s
                          printable, short_number, shorten, terminal_styles, wrap)
 from .session import LABELS
 
-TITLES = ("Where the cost goes", "First request", "Tools", "Context growth", "Subagents", "Calls by role", "Stops", "Notes")
+TITLES = ("Where the cost goes", "First request", "Tools", "Context growth", "Subagents", "Calls by role", "Auto mode", "Stops",
+          "Notes")
 NO_CALLS = "HarnessTax: this session has no model calls yet."
 ALL_COPIED = "HarnessTax: this session only holds a copy of an earlier one's model calls, which are counted there."
 
@@ -26,6 +27,7 @@ LABEL, COST, SHARE = 42, 13, 8  # the columns of "First request": a label, an am
 TOOL_NAME = 27
 TOOL_COLUMNS = (("definition", 10), ("calls", 8), ("outputs", 9), ("total", 8))
 TOOL_ROWS = 5
+DECISION_ROWS = 5  # the most calls Auto mode stopped, or asked about, with a line of their own: the latest
 STOP_ROWS = 5  # the most stops with a line of their own: the latest
 # Under the tools never called: at most this many names on a line, then how many more; and at most this many MCP
 # servers on lines of their own, then the rest on one line.
@@ -66,6 +68,7 @@ def render(r: dict, theme: str | None = None, body: bool = False) -> str:
     lines += _tools(r, money)
     lines += _growth(r)
     lines += _subagents(r, money)
+    lines += _auto_mode(r)
     lines += _stops(r)
     if r["notes"]:
         lines += ["", "Notes"] + [f"  - {n}" for n in r["notes"]]
@@ -351,6 +354,51 @@ def _subagents(r: dict, money) -> list[str]:
                      f"{shorten(s['repeat_examples'][0], REPEAT_LABEL)}")
     lines.append(f"Calls by role: {calls}")
     return lines
+
+
+def _auto_mode(r: dict) -> list[str]:
+    """What MCA's Auto mode decided and what its checks cost: a row for each of the judge's models, one for the
+    person, and the latest calls that were stopped or asked about."""
+    a = (r.get("mca") or {}).get("auto_mode")
+    if not a:
+        return []
+    if a["checks"]:
+        share = f" ({percent(a['cost'] / r['total'])})" if r["unit"] == "$" and r["total"] else ""
+        head = f"Auto mode: {plural(a['checks'], 'call')} checked for {_small(a['cost'])}{share}"
+    else:
+        head = "Auto mode: no call had to be checked"
+    lines = ["", head]
+    for stage in a["stages"]:
+        counts = [f"{stage[k]:,} {name}" for k, name in (("allowed", "allowed"), ("blocked", "blocked"),
+                                                         ("passed_on", "unsure")) if stage[k]]
+        lines.append(f"  {shorten(judge_name(stage['model']), 19):<19}{plural(stage['checks'], 'check'):>11}"
+                     f"{_small(stage['cost']):>9}  {', '.join(counts)}")
+    if checks := (a.get("by_subagents") or {}).get("checks"):
+        lines.append(f"  {plural(checks, 'check')} for subagents")
+    asked = a["asked"]
+    if asked["questions"]:
+        counts = [f"{asked[k]:,} {k}" for k in ("allowed", "declined", "unanswered") if asked[k]]
+        lines.append(f"  {'You':<16}{plural(asked['questions'], 'question'):>14}{'':>9}  {', '.join(counts)}")
+    if a["sandboxed"]:
+        lines.append(f"  {plural(a['sandboxed'], 'command')} ran in the sandbox with no check")
+    listed = a["decisions"][-DECISION_ROWS:]
+    if len(listed) < len(a["decisions"]):
+        lines.append(f"  {len(a['decisions']) - len(listed):,} earlier blocked or asked about")
+    for d in listed:
+        answer = {None: "", "deny": ", you declined", "canceled": ", stopped first", "no_one": ", no one to answer"}
+        said = "Blocked" if d["outcome"] == "blocked" else "Asked" + answer.get(d["answer"], ", you allowed")
+        lines.append(f"  {said}: {shorten(d['what'], 60 - len(said))}")
+    return lines
+
+
+def _small(x: float) -> str:
+    """Dollars with the digits a check's cost needs: one costs a few hundredths of a cent."""
+    return f"${x:.4f}" if 0.00005 <= x < 0.01 else dollars(x)
+
+
+def judge_name(model: str) -> str:
+    """A judge's model without its maker and its date: "gemini-decision-2"."""
+    return re.sub(r"-(20\d{6}|\d{4})$", "", model.rsplit("/", 1)[-1]) or "unknown model"
 
 
 def _stops(r: dict) -> list[str]:

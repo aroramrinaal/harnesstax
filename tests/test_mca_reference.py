@@ -2,6 +2,7 @@
 
 import json
 import os
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,28 @@ from harnesstax import overview
 from harnesstax.adapters import mca
 from harnesstax.analysis import analyze
 from harnesstax.split import split
+
+
+def _hand_count(paths: list[Path]) -> dict[str, Decimal]:
+    """What the lines themselves say was spent, in exact decimals and by none of the adapter's code: a fork's own
+    lines, and for a judged call the sum of its stages when it has no cost of its own."""
+    spent = {"calls": Decimal(0), "titles": Decimal(0), "auto_mode": Decimal(0)}
+    for path in paths:
+        rows = [json.loads(line, parse_float=Decimal) for line in path.read_text(encoding="utf-8").splitlines()]
+        copied = (rows[0].get("parent") or {}).get("seq", 0)
+        for row in rows[1:]:
+            if row["seq"] <= copied:
+                continue
+            if row["type"] == "request":
+                spent["calls"] += row.get("cost") or 0
+            elif row["type"] == "compaction":
+                spent["calls"] += sum(request.get("cost") or 0 for request in row.get("requests") or [])
+            elif row["type"] in ("title", "title_cost"):
+                spent["titles"] += row.get("cost") or 0
+            elif row["type"] == "permission_judge":
+                stages = sum((row.get(stage) or {}).get("cost") or 0 for stage in ("stage1", "stage2"))
+                spent["auto_mode"] += row.get("cost", stages)
+    return spent
 
 
 def test_mca_reference_sessions(monkeypatch):
@@ -28,6 +51,8 @@ def test_mca_reference_sessions(monkeypatch):
         "two-children": (9, 49, 0, 2_474_224, 24_560, []),
         "child-compaction": (2, 21, 0, 290_477, 3_760, [5, 5, 5]),
         "child-two-stage": (2, 15, 1, 246_776, 3_060, [3, 4]),
+        "auto-mode": (57, 4, 0, 3_276_808, 8_540, []),
+        "auto-worker": (2, 2, 0, 18_995, 396, []),
     }
     # Category, local requests, last outcome and inherited calls.
     cases = {
@@ -41,6 +66,7 @@ def test_mca_reference_sessions(monkeypatch):
         "fork-source": ("main", 1, "done", 0),
         "fork-model": ("fork", 1, "done", 1),
         "fork-again": ("fork", 1, "done", 2),
+        "auto-fork": ("fork", 4, "done", 57),
         "experiment": ("experiment", 2, "done", 0),
         "unknown-launch": ("other", 1, "done", 0),
     }
@@ -52,6 +78,13 @@ def test_mca_reference_sessions(monkeypatch):
         session = mca.load(path)
         report = analyze(session, split(session))
         reports.append(report)
+        counted = _hand_count([path, *(path.with_name(f"{child}.jsonl") for child in report["mca"].get("children", {}))])
+        parts = {p["part"]: p["cost"] for p in report["parts"]}
+        for part in ("auto_mode", "titles"):
+            assert parts.get(part, 0.0) == pytest.approx(float(counted[part]), abs=1e-12), (name, part)
+        if name != "mask-only":  # OpenCode Go logs no cost: its calls are shown at list prices
+            assert report["total"] == pytest.approx(float(sum(counted.values())), abs=1e-12), name
+        assert sum(parts.values()) == pytest.approx(report["total"], abs=1e-12), name
         if name in cases:
             meta = report["mca"]
             assert (meta["category"], meta["attempts"], meta["status"], report["copied"]) == cases[name]
@@ -102,11 +135,22 @@ def test_mca_reference_sessions(monkeypatch):
             assert events[-1]["stage"] == "summary" and events[-1]["after_call"] == 163
             assert report["roles"]["auxiliary"]["cost"] == pytest.approx(0.00170708076)
 
+    # The long session ran in Auto mode, was resumed, then forked: each says its own checks.
+    autos = {r["cwd"]: r["mca"]["auto_mode"] for r in reports if r["mca"].get("auto_mode") and r["mca"]["category"] == "main"}
+    (long,), (fork,) = autos.values(), [r["mca"]["auto_mode"] for r in reports
+                                        if r["mca"].get("auto_mode") and r["mca"]["category"] == "fork"]
+    assert (long["checks"], long["allowed"], long["blocked"], long["sandboxed"]) == (8, 7, 1, 21)
+    assert long["asked"] == {"questions": 2, "allowed": 2, "declined": 0, "unanswered": 0}
+    assert [(stage["checks"], stage["allowed"], stage["blocked"]) for stage in long["stages"]] == [(8, 5, 0), (3, 2, 1)]
+    assert (fork["mode"], fork["checks"], fork["allowed"]) == ("auto", 2, 2)
+    growth, = [r["growth"] for r in reports if r["mca"].get("auto_mode") is long]
+    assert growth["last_input"] > 120_000
+
     summary = overview.summarize(reports)["all"]
-    assert (summary["sessions"], summary["calls"]) == (11, 473)
+    assert (summary["sessions"], summary["calls"]) == (14, 542)
     excluded = [row for row in summary["mca_extra"] if row["mca"].get("excluded")]
     assert len(excluded) == 7 and sum(row["mca"]["attempts"] for row in excluded) == 14
     assert all(row["model_uses"] and row["mca"]["excluded"] == "no usage" for row in excluded)
     rows = summary["sessions_list"] + summary["mca_extra"]
-    assert len({row["session"] for row in rows}) == len(rows) == 23
+    assert len({row["session"] for row in rows}) == len(rows) == 28
     assert {row["mca"]["category"] for row in rows} == {"main", "subagent", "fork", "worker", "experiment", "other"}

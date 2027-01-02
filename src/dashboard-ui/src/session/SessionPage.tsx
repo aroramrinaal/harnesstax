@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { AutoModeList, autoModeNote } from "../components/AutoModeList";
 import { CostBreakdown } from "../components/CostBreakdown";
 import { Notes } from "../components/Notes";
 import { Page } from "../components/Page";
@@ -38,6 +39,7 @@ export function SessionPage({ report: initialReport, made: initialMade, live = f
   const hasTools = report.tools.by_tool.length + (report.tools.never_called?.length ?? 0) > 0;
   const hasSubagents = report.subagents.started > 0;
   const showStops = hasStops(report.mca);
+  const auto = report.mca?.auto_mode;
 
   const sections = useMemo<DockSection[]>(
     () => [
@@ -46,9 +48,10 @@ export function SessionPage({ report: initialReport, made: initialMade, live = f
       ...(hasTools ? [{ id: "tools", label: "Tools" }] : []),
       ...(outputs.length > 0 ? [{ id: "outputs", label: "Outputs" }] : []),
       ...(hasSubagents ? [{ id: "subagents", label: "Agents" }] : []),
+      ...(auto ? [{ id: "auto-mode", label: "Auto mode" }] : []),
       ...(showStops ? [{ id: "stops", label: "Stops" }] : []),
     ],
-    [hasTools, outputs.length, hasSubagents, showStops],
+    [hasTools, outputs.length, hasSubagents, auto, showStops],
   );
 
   const runs = report.subagents.runs ?? [];
@@ -98,6 +101,16 @@ export function SessionPage({ report: initialReport, made: initialMade, live = f
       {hasTools && <SessionTools tools={report.tools} />}
       {outputs.length > 0 && <CostliestOutputs outputs={outputs} tools={report.tools} />}
       {hasSubagents && <AgentsSection report={report} onOpenRun={setOpenRun} />}
+      {auto && (
+        <section id="auto-mode" className="section" aria-labelledby="auto-mode-title">
+          <div className="sec-head">
+            <h2 id="auto-mode-title" className="sec-title">
+              Auto mode <span className="sec-sub">{autoModeNote(auto, report.total, report.unit)}</span>
+            </h2>
+          </div>
+          <AutoModeList auto={auto} />
+        </section>
+      )}
       {report.mca && showStops && (
         <section id="stops" className="section" aria-labelledby="stops-title">
           <div className="sec-head">

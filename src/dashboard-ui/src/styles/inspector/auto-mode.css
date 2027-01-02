@@ -1,0 +1,25 @@
+/* Who settled each call in MCA's Auto mode, what that cost, and the calls it stopped or asked about. */
+
+.auto-row {
+  grid-template-columns: 168px minmax(0, 1fr) 104px 72px;
+}
+
+.auto-row .auto-cost {
+  text-align: right;
+}
+
+.auto-row .auto-what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .auto-row {
+    grid-template-columns: 148px minmax(0, 1fr) 72px;
+  }
+
+  .auto-row > :nth-child(3) {
+    display: none;
+  }
+}

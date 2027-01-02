@@ -6,6 +6,7 @@ Layout:
   pricing.py     4-tier price resolution (user overrides, provider catalog, bundled prices, logged-cost fallback)
   prices.json    provider-aware API-equivalent USD price tables (including OpenCode Go & Sarvam INR)
   endings.py     how each task ended, and the user's stops
+  side_costs.py  session titles and Auto mode's checks: what they cost, and what the checks decided
   replay.py      per-agent transcript replay state machine (tasks, rollbacks, 2-stage compaction)
 """
 
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ...formatting import plural
 from ...session import Agent, Session
 from .. import Interned, read_jsonl
 from .discovery import (
@@ -33,6 +35,7 @@ from .discovery import (
 from .endings import endings
 from .pricing import INR_PER_USD
 from .replay import Notes, load_agent
+from .side_costs import add_up, auto_mode, side_costs
 
 __all__ = [
     "INR_PER_USD",
@@ -72,6 +75,7 @@ def _metadata(header: dict, rows: list[dict]) -> dict:
         "model": model.get("id") if isinstance(model, dict) else model,
         "provider": last.get("provider") or header.get("provider"),
         **endings(rows, header),
+        **({"auto_mode": auto} if (auto := auto_mode(rows, header)) else {}),
     }
 
 
@@ -87,6 +91,8 @@ def load(path: str | Path) -> Session:
     prefixes = Interned()
     notes = Notes()
 
+    if not session.mca["simulated_only"]:
+        session.side_costs += side_costs(rows, header, "main")
     tools_logged = load_agent(path, rows, header, "main", "main", session, prefixes, notes)
 
     for child_id, role_name, description, child_path in discover_subagents(path, rows, header):
@@ -102,10 +108,18 @@ def load(path: str | Path) -> Session:
         if not role_name:
             tags = (child_header.get("launch") or {}).get("tags") or {}
             role_name = tags.get("role") or "subagent"
+        session.side_costs += side_costs(child_rows, child_header, child_id)
         session.agents[child_id] = Agent(child_id, role_name, "main", description)
         child_tools = load_agent(child_path, child_rows, child_header, child_id, "subagent", session, prefixes, notes)
         tools_logged = tools_logged or child_tools
 
+    children = [c["auto_mode"] for c in session.mca.get("children", {}).values()
+                if c.get("auto_mode") and not c["simulated_only"]]
+    if auto := add_up(session.mca.get("auto_mode"), children):
+        session.mca["auto_mode"] = auto
+        if auto["unpriced"]:
+            session.notes.append(f"{plural(auto['unpriced'], 'Auto mode check')} came back without a price, so the "
+                                 "checks cost at least what is shown.")
     fake = session.mca["simulated_calls"] + sum(
         child["simulated_calls"] for child in session.mca.get("children", {}).values()
     )
