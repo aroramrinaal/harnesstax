@@ -28,6 +28,7 @@ TOOL_NAME = 27
 TOOL_COLUMNS = (("definition", 10), ("calls", 8), ("outputs", 9), ("total", 8))
 TOOL_ROWS = 5
 DECISION_ROWS = 5  # the most calls Auto mode stopped, or asked about, with a line of their own: the latest
+CHECKED_AGENTS = 5  # at most this many subagents are listed with what checking them cost
 STOP_ROWS = 5  # the most stops with a line of their own: the latest
 # Under the tools never called: at most this many names on a line, then how many more; and at most this many MCP
 # servers on lines of their own, then the rest on one line.
@@ -373,8 +374,12 @@ def _auto_mode(r: dict) -> list[str]:
                                                          ("passed_on", "unsure")) if stage[k]]
         lines.append(f"  {shorten(judge_name(stage['model']), 19):<19}{plural(stage['checks'], 'check'):>11}"
                      f"{_small(stage['cost']):>9}  {', '.join(counts)}")
-    if checks := (a.get("by_subagents") or {}).get("checks"):
-        lines.append(f"  {plural(checks, 'check')} for subagents")
+    by = a.get("by_subagents") or {}
+    if by.get("checks"):
+        lines.append(f"  {plural(by['checks'], 'check')} for subagents, {_small(by['cost'])}")
+        for one in sorted(by["agents"], key=lambda one: -one["cost"])[:CHECKED_AGENTS]:
+            who = f"{one['type']}: {one['description']}" if one["description"] else one["type"]
+            lines.append(f"    {shorten(who, 36):<36}{plural(one['checks'], 'check'):>11}{_small(one['cost']):>9}")
     asked = a["asked"]
     if asked["questions"]:
         counts = [f"{asked[k]:,} {k}" for k in ("allowed", "declined", "unanswered") if asked[k]]

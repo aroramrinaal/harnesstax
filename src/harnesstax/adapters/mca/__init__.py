@@ -113,7 +113,7 @@ def load(path: str | Path) -> Session:
         child_tools = load_agent(child_path, child_rows, child_header, child_id, "subagent", session, prefixes, notes)
         tools_logged = tools_logged or child_tools
 
-    children = [c["auto_mode"] for c in session.mca.get("children", {}).values()
+    children = [(session.agents[child_id], c["auto_mode"]) for child_id, c in session.mca.get("children", {}).items()
                 if c.get("auto_mode") and not c["simulated_only"]]
     if auto := add_up(session.mca.get("auto_mode"), children):
         session.mca["auto_mode"] = auto

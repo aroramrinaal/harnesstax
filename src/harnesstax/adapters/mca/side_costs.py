@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import statistics
 
-from ...session import SideCost
+from ...session import Agent, SideCost
 from .discovery import own_rows
 from .pricing import INR_PER_USD
 
@@ -68,10 +68,11 @@ def auto_mode(rows: list[dict], header: dict) -> dict | None:
     }
 
 
-def add_up(head: dict | None, children: list[dict]) -> dict | None:
-    """The head's Auto mode with its subagents' checks added in, which `by_subagents` counts apart."""
-    if not children:
+def add_up(head: dict | None, subagents: list[tuple[Agent, dict]]) -> dict | None:
+    """The head's Auto mode with its subagents' checks added in, which `by_subagents` counts apart, each one's too."""
+    if not subagents:
         return head
+    children = [auto for _, auto in subagents]
     both = [head, *children] if head else children
     stages = {}
     for stage in (stage for one in both for stage in one["stages"]):
@@ -88,7 +89,12 @@ def add_up(head: dict | None, children: list[dict]) -> dict | None:
         "asked": {k: sum(one["asked"][k] for one in both) for k in both[0]["asked"]},
         **{k: sum(one[k] for one in both) for k in ("cost", "unpriced")},
         "decisions": decisions[-DECISIONS:],
-        "by_subagents": {k: sum(one[k] for one in children) for k in ("checks", "cost")},
+        "by_subagents": {
+            **{k: sum(one[k] for one in children) for k in ("checks", "cost")},
+            "agents": [{"id": agent.id, "type": agent.type, "description": agent.description,
+                        **{k: auto[k] for k in ("checks", "allowed", "blocked", "cost")}}
+                       for agent, auto in subagents if auto["checks"]],
+        },
     }
 
 

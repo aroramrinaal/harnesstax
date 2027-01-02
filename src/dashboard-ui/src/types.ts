@@ -108,6 +108,17 @@ export interface AutoModeDecision {
   answer: string | null;
 }
 
+/** What checking one subagent's calls came to. Its own cost in the list of subagents leaves this out. */
+export interface AutoModeAgent {
+  id: string;
+  type: string;
+  description: string;
+  checks: number;
+  allowed: number;
+  blocked: number;
+  cost: number;
+}
+
 /** What MCA's Auto mode decided, and what its checks cost. */
 export interface AutoMode {
   mode: string;
@@ -121,7 +132,7 @@ export interface AutoMode {
   unpriced: number;
   /** Left out of a page of many sessions. */
   decisions?: AutoModeDecision[];
-  by_subagents?: { checks: number; cost: number };
+  by_subagents?: { checks: number; cost: number; agents: AutoModeAgent[] };
 }
 
 /** How a session's tasks ended. */

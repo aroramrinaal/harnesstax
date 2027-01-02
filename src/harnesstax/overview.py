@@ -27,7 +27,7 @@ from .formatting import (COST, END, PALETTES, SHARE, SQUADS, dollars, foreground
 from .report import calls
 from .session import GROUP_LABELS, LABELS, PARTS, group
 
-CACHE_VERSION = 22  # MCA: session titles and Auto mode's checks are part of the cost
+CACHE_VERSION = 23  # MCA: Auto mode's checks are listed for each subagent too
 HARNESS_ORDER = ("Claude Code", "Codex", "Pi", "MCA", "Antigravity")
 WORKERS = 8  # at most this many processes read logs at once
 # The table of harnesses: the width of the harness's name (with its indent), then each column's name and width. The

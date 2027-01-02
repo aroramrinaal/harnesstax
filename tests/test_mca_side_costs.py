@@ -156,7 +156,13 @@ def test_a_subagents_checks_count_in_its_parents_session(tmp_path):
     assert auto["by_subagents"]["cost"] == pytest.approx(0.0006)
     assert [stage["checks"] for stage in auto["stages"]] == [2, 1]
     assert r["mca"]["children"][child]["auto_mode"]["checks"] == 1
-    assert "2 calls checked for $0.0007" in report.render(r) and "  1 check for subagents" in report.render(r)
+    one, = auto["by_subagents"]["agents"]
+    assert (one["id"], one["type"], one["checks"], one["allowed"], one["blocked"]) == (child, "worker", 1, 1, 0)
+    # MCA's figure for the subagent has its checks in it; here they stand beside it.
+    run, = r["subagents"]["runs"]
+    assert run["cost"] + one["cost"] == pytest.approx(0.0206, abs=1e-12)
+    text = report.render(r)
+    assert "2 calls checked for $0.0007" in text and "  1 check for subagents, $0.0006" in text and "    worker " in text
     _adds_up(r)
 
 

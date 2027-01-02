@@ -104,11 +104,14 @@ then the latest calls that were blocked or asked about. In the JSON, `mca.auto_m
 | `asked` | questions that reached the person, in any mode, and their answers |
 | `sandboxed` | commands that stayed in the sandbox and needed no check |
 | `decisions[]` | the last 50 calls that were blocked or asked about: what, by whom, why, and the answer |
-| `by_subagents` | how many of the checks were for subagents, and their cost |
+| `by_subagents` | how many of the checks were for subagents and their cost, and the same for each one in `agents[]` |
 
 - A check's `cost` is its whole bill. Lines from before that field have only each stage's cost, which are summed.
 - A fork leaves out the checks and titles it copied. A subagent's checks count in its parent's session, as its summary
-  requests do, and not in the subagent's own row.
+  requests do, and not in the subagent's own row. The dashboard shows them beside that row's cost (`+$0.0003 auto`).
+- MCA's own figure for a subagent has its checks and summaries in it. So a row's cost plus its checks (plus its summary
+  requests, if it had any) is the `cost` on MCA's `subagent` end lines, and those lines' `autoMode.cost` is the
+  subagent's entry in `agents[]`.
 - Sessions from before Auto mode read as they did. Only their titles are new in the total: until version 22 of the
   cache they were a note beside it, so a session with paid titles now costs that much more.
 - The seven recordings without token usage stay out of the cost totals, title costs included.
@@ -131,6 +134,7 @@ contains a `*Head.jsonl` and any child transcripts. Calls include child and summ
 | `auto-mode` | 61 | 0 | 0 | 1 | Auto mode up to 123,000 tokens of context, with a resume. 8 checks cost $0.00392998185182, a quarter of the session's $0.01570677583682. |
 | `auto-fork` | 4 | 0 | 0 | 0 | A fork of it, still in Auto mode: 57 inherited calls, and 2 checks of its own. |
 | `auto-worker` | 4 | 0 | 0 | 1 | A subagent's check, in the line's first shape (no `cost` or `callId`). |
+| `auto-crew` | 47 | 0 | 0 | 5 | Three explorers and two workers in Auto mode, one continued. 4 of the 5 checks were theirs. The total, $0.005718152093, is what OpenRouter said it billed. |
 
 The test also counts each recording's cost by hand, straight from its lines in exact decimals, and expects the same
 total to twelve decimals.

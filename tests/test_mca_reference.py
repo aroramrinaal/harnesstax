@@ -35,6 +35,26 @@ def _hand_count(paths: list[Path]) -> dict[str, Decimal]:
     return spent
 
 
+def _matches_mca(path: Path, report: dict) -> None:
+    """Each subagent's calls and checks here add up to what MCA saved it cost, however often it was continued."""
+    saved: dict[str, list[Decimal]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line, parse_float=Decimal)
+        if row["type"] == "subagent" and row["event"] == "end":
+            costs = saved.setdefault(row["session"], [Decimal(0), Decimal(0)])
+            costs[0] += row["cost"]
+            costs[1] += (row.get("autoMode") or {}).get("cost", 0)
+    by = report["mca"]["auto_mode"]["by_subagents"]
+    checks = {one["id"]: one["cost"] for one in by["agents"]}
+    assert sorted(saved) == sorted(run["id"] for run in report["subagents"]["runs"])
+    for run in report["subagents"]["runs"]:
+        cost, checked = saved[run["id"]]
+        assert checks.get(run["id"], 0.0) == pytest.approx(float(checked), abs=1e-12)
+        assert run["cost"] + checks.get(run["id"], 0.0) == pytest.approx(float(cost), abs=1e-12)
+    assert (by["checks"], report["mca"]["auto_mode"]["checks"]) == (4, 5)
+    assert report["total"] == pytest.approx(0.005718152093, abs=1e-12)  # what OpenRouter billed for the whole run
+
+
 def test_mca_reference_sessions(monkeypatch):
     root = Path(__file__).resolve().parents[2] / "minimal-coding-agent/test/fixtures/reference"
     if "MCA_REFERENCE_DIR" in os.environ:
@@ -53,6 +73,7 @@ def test_mca_reference_sessions(monkeypatch):
         "child-two-stage": (2, 15, 1, 246_776, 3_060, [3, 4]),
         "auto-mode": (57, 4, 0, 3_276_808, 8_540, []),
         "auto-worker": (2, 2, 0, 18_995, 396, []),
+        "auto-crew": (18, 29, 0, 338_581, 9_133, []),
     }
     # Category, local requests, last outcome and inherited calls.
     cases = {
@@ -97,7 +118,7 @@ def test_mca_reference_sessions(monkeypatch):
         assert (calls["main"], calls.get("subagent", 0), calls.get("auxiliary", 0)) == (main, children, summaries), name
         assert sum(c.usage.input for c in session.calls) == inputs, name
         assert sum(c.usage.output for c in session.calls) == outputs, name
-        assert report["subagents"]["started"] == (2 if name == "two-children" else int(children > 0)), name
+        assert report["subagents"]["started"] == {"two-children": 2, "auto-crew": 5}.get(name, int(children > 0)), name
         assert report["mask_compactions"] == len(masks), name
         assert report["compactions"] == summaries, name
         events = report["compaction_events"]
@@ -131,13 +152,15 @@ def test_mca_reference_sessions(monkeypatch):
                 assert report["total"] == pytest.approx(head_cost + end["cost"])
         else:
             assert [e["masked"] for e in events if e["stage"] == "mask"] == masks, name
+        if name == "auto-crew":
+            _matches_mca(path, report)
         if name == "two-stage":
             assert events[-1]["stage"] == "summary" and events[-1]["after_call"] == 163
             assert report["roles"]["auxiliary"]["cost"] == pytest.approx(0.00170708076)
 
     # The long session ran in Auto mode, was resumed, then forked: each says its own checks.
     autos = {r["cwd"]: r["mca"]["auto_mode"] for r in reports if r["mca"].get("auto_mode") and r["mca"]["category"] == "main"}
-    (long,), (fork,) = autos.values(), [r["mca"]["auto_mode"] for r in reports
+    long, (fork,) = autos["/workspace/parcel-desk"], [r["mca"]["auto_mode"] for r in reports
                                         if r["mca"].get("auto_mode") and r["mca"]["category"] == "fork"]
     assert (long["checks"], long["allowed"], long["blocked"], long["sandboxed"]) == (8, 7, 1, 21)
     assert long["asked"] == {"questions": 2, "allowed": 2, "declined": 0, "unanswered": 0}
@@ -147,10 +170,10 @@ def test_mca_reference_sessions(monkeypatch):
     assert growth["last_input"] > 120_000
 
     summary = overview.summarize(reports)["all"]
-    assert (summary["sessions"], summary["calls"]) == (14, 542)
+    assert (summary["sessions"], summary["calls"]) == (15, 589)
     excluded = [row for row in summary["mca_extra"] if row["mca"].get("excluded")]
     assert len(excluded) == 7 and sum(row["mca"]["attempts"] for row in excluded) == 14
     assert all(row["model_uses"] and row["mca"]["excluded"] == "no usage" for row in excluded)
     rows = summary["sessions_list"] + summary["mca_extra"]
-    assert len({row["session"] for row in rows}) == len(rows) == 28
+    assert len({row["session"] for row in rows}) == len(rows) == 34
     assert {row["mca"]["category"] for row in rows} == {"main", "subagent", "fork", "worker", "experiment", "other"}

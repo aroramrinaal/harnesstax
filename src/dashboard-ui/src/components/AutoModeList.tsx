@@ -8,7 +8,7 @@ function judgeName(model: string): string {
 }
 
 /** A check costs a few hundredths of a cent: two decimals would say nothing. */
-function small(cost: number): string {
+export function small(cost: number): string {
   return cost >= 0.00005 && cost < 0.01 ? "$" + cost.toFixed(4) : dollars(cost);
 }
 
@@ -45,6 +45,16 @@ export function AutoModeList({ auto }: { auto: AutoMode }) {
           </span>
           <span className="mono-dim">{plural(stage.checks, "check")}</span>
           <span className="mono-main auto-cost">{small(stage.cost)}</span>
+        </div>
+      ))}
+      {auto.by_subagents?.agents.map((agent) => (
+        <div key={agent.id} className="mini-row auto-row">
+          <span className="mono-main">{agent.type}</span>
+          <span className="mono-dim auto-what" title={agent.description || agent.id}>
+            {[agent.description, listed([[agent.allowed, "allowed"], [agent.blocked, "blocked"]])].filter(Boolean).join(" · ")}
+          </span>
+          <span className="mono-dim">{plural(agent.checks, "check")}</span>
+          <span className="mono-main auto-cost">{small(agent.cost)}</span>
         </div>
       ))}
       {asked.questions > 0 && (
