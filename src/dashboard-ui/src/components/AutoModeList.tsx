@@ -1,10 +1,24 @@
 import { dollars, fullDate, percent, plural } from "../lib/format";
+import { modelLogo } from "../lib/logos";
 import type { AutoMode, AutoModeDecision } from "../types";
+import { LogoMark } from "./ModelName";
 
 /** A judge's model without its maker and its date. */
 function judgeName(model: string): string {
   const name = model.split("/").pop() ?? model;
   return name.replace(/-(20\d{6}|\d{4})$/, "") || "unknown model";
+}
+
+/** The judge's model with its lab's mark, as models look everywhere else. */
+function Judge({ model }: { model: string }) {
+  const name = judgeName(model);
+  const logo = modelLogo(name);
+  return (
+    <span className="mono-main model-label" title={model}>
+      {logo && <LogoMark logo={logo} />}
+      <span className="truncate">{name}</span>
+    </span>
+  );
 }
 
 /** A check costs a few hundredths of a cent: two decimals would say nothing. */
@@ -39,7 +53,7 @@ export function AutoModeList({ auto }: { auto: AutoMode }) {
     <div className="mini-list">
       {auto.stages.map((stage) => (
         <div key={`${stage.stage}-${stage.model}`} className="mini-row auto-row">
-          <span className="mono-main" title={stage.model}>{judgeName(stage.model)}</span>
+          <Judge model={stage.model} />
           <span className="mono-dim">
             {listed([[stage.allowed, "allowed"], [stage.blocked, "blocked"], [stage.passed_on, "unsure"]])}
           </span>
